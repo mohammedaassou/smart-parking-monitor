@@ -1,0 +1,55 @@
+[[section-glossary]]
+== Glossaire
+
+[cols="2,2,4", options="header"]
+|===
+| Terme | Synonyme / Sigle | Définition dans le projet
+
+| **Spot**
+| Place (`spot_id`)
+| Zone polygonale définie manuellement sur l'image fixe représentant une place de parking unique (`R1`).
+
+| **occupied / vacant / unknown**
+| États d'une place
+| États normalisés : véhicule présent (`occupied`), place libre (`vacant`), ou flux perdu `> 10 s` (`unknown`, jamais compté comme libre `R9`).
+
+| **YOLO**
+| _You Only Look Once_
+| Modèle de détection d'objets temps réel identifiant les véhicules (`car`, `motorcycle`, `bus`, `truck`) sur l'image complète.
+
+| **IoU**
+| _Intersection over Union_
+| Ratio aire d'intersection / aire d'union mesurant le chevauchement entre une boîte véhicule YOLO et un polygone de place.
+
+| **F1-score**
+| —
+| Moyenne harmonique de la précision et du rappel (`Precision` / `Recall`), cible `≥ 0,90` sur la classe `occupied` (`R15`).
+
+| **Hystérésis**
+| Seuil de réactivation
+| Mécanisme séparant le seuil de déclenchement d'alerte (ex. `90 %`) du seuil de réarmement (ex. `< 80 %`) pour éviter les notifications répétées (`R11`).
+
+| **MQTT**
+| _MQ Telemetry Transport_
+| Protocole léger de messagerie _publish/subscribe_ utilisé comme bus d'événements entre `vision-service` et `fastapi-web-ui`.
+
+| **HTTP MJPEG**
+| _Motion JPEG_
+| Flux vidéo HTTP affichant en continu les trames annotées (rectangles verts/rouges/gris) directement dans une balise `<img>`.
+
+| **SSE**
+| _Server-Sent Events_
+| Flux HTTP unidirectionnel poussant en temps réel les compteurs et alertes in-app du serveur FastAPI vers le navigateur.
+
+| **MLflow**
+| Tracking & Registry
+| Plateforme MLOps servant à tracer les métriques d'évaluation et à versionner les poids du modèle validé (`@champion`).
+
+| **Resend**
+| —
+| Service API HTTPS utilisé pour envoyer les e-mails d'alerte de saturation au gestionnaire (`R5`, `R11`).
+
+| **Runner Self-Hosted**
+| Agent CI/CD local
+| Agent d'intégration/déploiement continu exécuté directement sur la machine hôte (macOS ou Windows) pour tester, valider dans MLflow et déployer via Docker Compose.
+|===

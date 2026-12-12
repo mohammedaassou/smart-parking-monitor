@@ -1,0 +1,51 @@
+[[section-quality-requirements]]
+== Exigences de Qualité
+
+Cette section décline les exigences de qualité (`R15`–`R18`) et de fiabilité/sécurité (`R9`–`R14`) en arbre de qualité et en scénarios de test vérifiables pour l'acceptation (`OC3`).
+
+=== Arbre de qualité
+
+.Arbre de qualité du système Smart Parking
+image::10_1_quality_tree.png[Arbre de qualité, width=100%]
+
+=== Scénarios d'évaluation et critères d'acceptation
+
+[cols="1,2,3,3", options="header"]
+|===
+| Réf. | Attribut qualité | Scénario de test | Critère de validation attendu
+
+| `R15`
+| **Précision du modèle**
+| Exécuter le pipeline `YOLO + IoU` sur le jeu de test indépendant (séparé par séquences/journées de l'entraînement) et logger dans **MLflow**.
+| **F1-score ≥ 0,90** sur la classe `occupied` ; rapport complet avec Precision, Recall et matrice de confusion archivé dans MLflow.
+
+| `R16`
+| **Réactivité V1 & V2**
+| Mesurer l'écart entre l'horodatage d'observation (`vision-service`) / visibilité flux et l'affichage effectif dans l'UI (`HTTP MJPEG` + `SSE`).
+| **≤ 3 s** en V1 et **≤ 5 s** en V2 pour au moins **95 %** des transitions testées.
+
+| `R9`, `R10`
+| **Stabilité & Perte de flux**
+| (1) Introduire un faux positif sur 1 trame isolée ; (2) couper le `stream-simulator` RTSP pendant `15 s`.
+| (1) État inchangé avant 3 trames concordantes (`R10`) ; (2) après `10 s`, places marquées `unknown`, taux global indisponible, alertes Resend suspendues (`R9`).
+
+| `R11`
+| **Anti-spam d'alerte**
+| Faire passer l'occupation de `80 %` à `90 %`, maintenir `15 s`, monter à `100 %`, puis descendre à `85 %` puis `75 %`.
+| **1 seul e-mail Resend** + notification in-app après `10 s` à `≥ 90 %` ; aucune répétition à `100 %` ou `85 %` ; réarmement effectif uniquement sous `80 %`.
+
+| `R12`, `R17`
+| **Continuité & Reprise**
+| (1) Couper le flux ou `mosquitto` pendant `30 s` puis relancer ; (2) laisser la stack Docker Compose tourner `2 heures` en continu.
+| (1) Reprise automatique et affichage courant rétabli en **≤ 10 s** (`R12`) ; (2) **0 arrêt inattendu** sur `2 heures` (`R17`).
+
+| `R14`
+| **Sécurité des accès**
+| Tenter `PUT /api/spots` ou `PUT /api/settings` sans session Admin, puis se connecter avec `username`/`password` via HTTPS/TLS.
+| Accès anonyme refusé (`HTTP 401/403`) ; modification autorisée uniquement après authentification valide.
+
+| `R18`
+| **Reproductibilité & CI/CD**
+| Déclencher le runner CI/CD self-hosted (macOS ou Windows) sur un environnement propre et exécuter `docker compose up -d`.
+| Tests passés, modèle vérifié dans MLflow et stack opérationnelle sans étape manuelle non documentée.
+|===

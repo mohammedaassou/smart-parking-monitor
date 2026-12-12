@@ -1,0 +1,69 @@
+[[section-architecture-constraints]]
+== Contraintes d'Architecture
+
+Cette section recense les contraintes techniques, organisationnelles et les conventions qui encadrent la conception du système.
+
+=== Contraintes techniques
+
+[cols="1,2,4", options="header"]
+|===
+| ID | Contrainte | Contexte et justification
+
+| TC1
+| **Caméra à angle fixe**
+| Le modèle et la définition manuelle des zones supposent un angle fixe et des places suffisamment visibles. Tout déplacement physique de la caméra impose une reconfiguration des zones (`R1`).
+
+| TC2
+| **Aucun matériel spécialisé requis en V1**
+| La V1 doit pouvoir s'exécuter sur un ordinateur standard à partir d'une vidéo enregistrée, sans capteur physique ni caméra dédiée obligatoire.
+
+| TC3
+| **Écosystème Python et open-source**
+| Le pipeline de vision (OpenCV, YOLO) et le backend applicatif (FastAPI) s'appuient sur des bibliothèques open-source reproductibles et installables via gestionnaire de paquets (`R18`).
+
+| TC4
+| **Séparation stricte des jeux de données**
+| Les ensembles `train`, `validation` et `test` utilisés pour l'évaluation (`R15`) ou le fine-tuning du modèle doivent être séparés par séquences vidéo ou journées pour éviter toute fuite d'images quasi identiques.
+
+| TC5
+| **Protection des accès en V2**
+| Tout service d'administration ou API privée exposée sur un réseau non fiable doit exiger une authentification et utiliser un transport chiffré (HTTPS/TLS) (`R14`).
+|===
+
+=== Contraintes organisationnelles
+
+[cols="1,2,4", options="header"]
+|===
+| ID | Contrainte | Contexte et justification
+
+| OC1
+| **Livraison incrémentale V1 -> V2**
+| La V1 valide la chaîne complète sur vidéo enregistrée (`R1`–`R7`, `R15`–`R18`) avant d'introduire la capture en direct, la tolérance aux pannes et la sécurisation avancée en V2 (`R8`–`R14`).
+
+| OC2
+| **Justification des choix technologiques**
+| Aucune technologie n'est imposée a priori ; chaque brique retenue (YOLO, FastAPI, MQTT, PostgreSQL, Grafana, Resend) doit répondre à un besoin réel et être documentée.
+
+| OC3
+| **Critère d'acceptation par traçabilité**
+| Chaque exigence `Must` (`R1`–`R18`) de la version visée doit être associée à un test documenté précisant les données utilisées, le résultat attendu, le résultat observé et le statut.
+|===
+
+=== Conventions
+
+[cols="1,2,4", options="header"]
+|===
+| ID | Convention | Détail
+
+| C1
+| **Documentation d'architecture structurée**
+| Documentation technique en français rédigée en **AsciiDoc (`.adoc`)** et compilée en HTML et PDF.
+
+| C2
+| **Notation unifiée des exigences**
+| Utilisation d'une notation unique **`R1` à `R18`** pour tracer les exigences fonctionnelles, règles métier et critères de qualité à travers toute la documentation.
+
+| C3
+| **Modèle d'état normalisé**
+| Chaque place possède un identifiant unique `spot_id` (`R1`) et un état strictement parmi `occupied`, `vacant` ou `unknown` (V2). Une place `unknown` n'est jamais comptée comme `vacant` (`R9`).
+|===

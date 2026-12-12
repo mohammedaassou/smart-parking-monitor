@@ -1,0 +1,55 @@
+[[section-deployment-view]]
+== Vue de Déploiement
+
+Le système est déployé de manière reproductible (`R18`) via **Docker Compose** sur un hôte unique (macOS, Windows ou Linux), piloté par un pipeline **CI/CD self-hosted**.
+
+.Vue de déploiement — Stack Docker Compose, MLflow et CI/CD Self-Hosted
+image::7_1_deployment.png[Vue de déploiement, width=100%]
+
+=== Services Docker Compose
+
+[cols="2,4,2", options="header"]
+|===
+| Conteneur | Rôle et configuration | Ports / Volumes
+
+| `vision-service`
+| Exécute `StreamCapture`, `YOLODetector`, `ZoneIoUMatcher`, `StateStabilizer`, `FrameAnnotator` et `MQTTPublisher`. Charge au démarrage la version validée (`@champion`) depuis **MLflow**.
+| Réseau interne Docker ; volume vidéo (V1)
+
+| `stream-simulator` _(profil V2)_
+| Diffuse une vidéo de parking via **FFmpeg / MediaMTX** en flux **RTSP/HTTP** pour simuler une caméra fixe distante (`R8`) et tester les coupures/reprises (`R9`, `R12`).
+| `8554` (RTSP) / `8888` (HLS/HTTP)
+
+| `mosquitto`
+| Broker **MQTT** léger assurant le découplage événementiel entre `vision-service` et `fastapi-web-ui`.
+| `1883` (réseau interne)
+
+| `fastapi-web-ui`
+| Sert l'API REST, l'authentification Admin (`username`/`password`), le flux vidéo annoté (**HTTP MJPEG**), les mises à jour temps réel (**SSE**), le worker MQTT et l'envoi d'e-mails **Resend**.
+| `8000` (derrière proxy HTTPS en V2)
+
+| `postgres`
+| Base **PostgreSQL** persistante (zones, règles d'alerte, utilisateurs Admin et historique).
+| `5432`, volume persistant `pg_data`
+
+| `grafana`
+| Tableaux de bord analytiques historiques (courbes par période `R7`, moyennes horaires/journalières `R13`).
+| `3000`, volume `grafana_data`
+
+| `mlflow-server`
+| Serveur **MLflow** (Tracking + Model Registry) stockant les métriques d'évaluation (`F1`, `Precision`, `Recall`, matrice de confusion) et les poids YOLO versionnés.
+| `5000`, volume `mlflow_artifacts`
+|===
+
+=== Pipeline CI/CD Self-Hosted (macOS / Windows)
+
+Un **runner CI/CD self-hosted** (ex. GitHub Actions Runner installé sur le poste macOS ou Windows hôte) automatise la validation et le déploiement à chaque `git push` :
+
+1. **Tests & Qualité code :** exécution des tests unitaires/intégration Python (`pytest`) et vérification de l'état des contrats API/MQTT.
+2. **Validation du modèle (`R15`) :** exécution du script d'évaluation sur le jeu de test indépendant, journalisation des métriques dans **MLflow** et vérification de la porte qualité `F1-score ≥ 0,90` avant enregistrement de la version `@champion`.
+3. **Build & Déploiement Docker Compose (`R18`) :** construction des images Docker (`vision-service`, `fastapi-web-ui`) et mise à jour automatisée de la stack via `docker compose up -d --build`.
+
+[NOTE]
+====
+**Portabilité macOS / Windows :** l'usage de Docker Compose et d'un runner self-hosted permet d'exécuter exactement la même pile applicative sur macOS (Apple Silicon) et Windows (Docker Desktop / WSL2), avec gestion des secrets (`.env`) hors du dépôt Git.
+====

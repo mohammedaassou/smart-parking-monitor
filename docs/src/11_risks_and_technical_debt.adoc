@@ -1,0 +1,34 @@
+[[section-risks-and-technical-debt]]
+== Risques et Dette Technique
+
+Le tableau suivant identifie les principaux risques techniques et opérationnels avant implémentation ainsi que les mesures d'atténuation retenues :
+
+[cols="2,1,1,4", options="header"]
+|===
+| Risque | Probabilité | Impact | Mitigation prévue
+
+| **Déplacement ou zoom de la caméra**
+| Moyenne
+| Élevé
+| Les polygones `spot_id` étant liés aux pixels (`TC1`), fournir un éditeur visuel simple dans le panneau Admin (`R1`) pour recalibrer rapidement les zones.
+
+| **Dégradation nocturne, pluie ou occultation (`F1 < 0,90`)**
+| Moyenne
+| Élevé
+| Mesurer les performances par conditions dans **MLflow** (`R15`) ; fine-tuner YOLO sur des séquences variées et ajuster le seuil IoU + la confirmation multi-frames (`R10`).
+
+| **Charge CPU élevée lors de l'inférence YOLO (sans GPU)**
+| Élevée
+| Moyen
+| Utiliser un modèle léger (`yolov8n`), cadencer l'analyse (ex. 1 à 2 trames/s suffit pour `R16 ≤ 3–5 s`) et exploiter l'accélération matérielle disponible.
+
+| **Indisponibilité temporaire de l'API Resend ou du broker MQTT**
+| Faible
+| Moyen
+| Conserver les notifications **in-app** en parallèle, journaliser les échecs dans `alert_events` et implémenter reconnexion automatique + backoff (`R12`).
+
+| **Croissance du volume PostgreSQL et artefacts MLflow**
+| Faible
+| Faible
+| Indexer `observations(spot_pk, observed_at)`, éviter d'enregistrer les frames brutes en base et prévoir une politique de rétention/archivage.
+|===

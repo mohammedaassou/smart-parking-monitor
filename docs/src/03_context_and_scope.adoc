@@ -1,0 +1,57 @@
+[[section-context-and-scope]]
+== Contexte et Périmètre
+
+Cette section délimite la frontière du système Smart Parking vis-à-vis des utilisateurs humains, des sources vidéo et des services externes.
+
+=== Contexte métier
+
+.Contexte métier du système Smart Parking
+image::03_business_context.png[Contexte métier, width=100%]
+
+* **Source Vidéo / Serveur de flux fixe :** fournit la séquence d'images du parking sous un angle fixe (fichier vidéo enregistré en V1 ; serveur de flux vidéo distant RTSP/HTTP simulant le direct ou caméra IP fixe en V2).
+* **Administrateur :** configure les zones correspondant aux places de parking (identifiant unique `spot_id`), sélectionne la source vidéo et paramètre les seuils et délais d'alerte. En V2, ces actions nécessitent une authentification (`username` / `password`).
+* **Conducteur :** consulte librement (lecture seule) le nombre de places disponibles et le taux d'occupation courant pour savoir s'il peut se garer.
+* **Gestionnaire de parking :** suit l'occupation en temps réel (y compris l'aperçu vidéo avec rectangles verts/rouges/gris), reçoit les notifications d'alerte en cas de saturation et consulte les historiques et statistiques d'occupation.
+* **Resend (service e-mail externe) :** reçoit les demandes d'envoi d'e-mail déclenchées par le moteur d'alerte afin de prévenir le gestionnaire hors de l'application web.
+
+=== Contexte technique
+
+.Contexte technique et protocoles d'échange
+image::03_technical_context.png[Contexte technique, width=100%]
+
+Le tableau ci-dessous résume les interfaces techniques aux frontières du système ainsi que les principaux échanges internes structurants :
+
+[cols="2,2,2,4", options="header"]
+|===
+| Interface | Émetteur -> Récepteur | Protocole / Format | Rôle et contenu échangé
+
+| **Acquisition vidéo**
+| Vidéo / Serveur de flux -> Vision Service
+| Fichier MP4 / RTSP / HTTP (OpenCV)
+| Trames vidéo brutes à angle fixe pour l'analyse d'occupation (vidéo locale V1, flux distant RTSP/HTTP simulant une caméra en direct en V2).
+
+| **Interface Admin & Live**
+| Navigateur Admin <-> FastAPI + Web UI
+| HTTPS (REST JSON + HTTP MJPEG + SSE)
+| Authentification (`username` / `password`), configuration des polygones de places, seuils, flux vidéo annoté (HTTP MJPEG : rectangles vert/rouge/gris), compteurs temps réel (SSE) et alertes in-app.
+
+| **Consultation publique**
+| Navigateurs Conducteur / Gestionnaire <- FastAPI & Grafana
+| HTTP / HTTPS
+| Vue publique des places disponibles (FastAPI UI) et tableaux de bord temporels / moyennes (Grafana).
+
+| **Bus d'événements**
+| Vision Service -> MQTT Broker -> FastAPI
+| MQTT (JSON)
+| Publication des observations `{spot_id, state, timestamp, video_time}` sans altération (`R4`), avec reconnexion automatique en V2 (`R12`).
+
+| **Stockage persistant**
+| FastAPI <-> PostgreSQL <- Grafana
+| SQL (TCP)
+| Persistance des configurations, comptes Admin, historique des observations et requêtes analytiques en lecture seule pour Grafana.
+
+| **Notification e-mail**
+| FastAPI (Alert Engine) -> API Resend
+| REST HTTPS (JSON + clé API)
+| Envoi d'e-mails d'alerte au gestionnaire lors du franchissement durable du seuil d'occupation.
+|===

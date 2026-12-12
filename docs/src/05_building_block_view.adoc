@@ -1,0 +1,137 @@
+[[section-building-block-view]]
+== Vue des Blocs de Construction
+
+Cette section décrit la décomposition statique du système **Smart Parking** en blocs de construction réutilisables, depuis la vue globale (**Niveau 1**) jusqu'aux modules internes de chaque service applicatif (**Niveau 2**).
+
+=== Niveau 1 — Vue boîte blanche de `smart-parking`
+
+Le diagramme ci-dessous détaille les cinq blocs principaux qui composent `smart-parking` ainsi que les interfaces exposées ou consommées aux frontières du système :
+
+.Niveau 1 — Blocs de construction principaux de smart-parking
+image::5_1_level1_architecture.png[Niveau 1 smart-parking, width=100%]
+
+.Blocs contenus (Niveau 1)
+[cols="2,4,2", options="header"]
+|===
+| Bloc de construction | Responsabilité | Exigences associées
+
+| **vision-service**
+| Lit la vidéo (V1) ou le flux caméra fixe (V2), détecte les véhicules avec **YOLO**, calcule le chevauchement **IoU** par zone (`spot_id`), stabilise les changements d'état (`N` frames, perte de flux `> 10 s` -> `unknown`), annote la vidéo (vert/rouge/gris) et publie les observations sur MQTT.
+| `R2`, `R4`, `R8`–`R10`, `R15`
+
+| **mqtt-broker**
+| Bus de messagerie **Mosquitto** assurant la distribution asynchrone et découplée des observations `{spot_id, state, timestamp, video_time}` entre la vision et le backend.
+| `R4`, `R12`
+
+| **fastapi-web-ui**
+| Backend **FastAPI** + Interface Web : gère l'authentification Admin (`username`/`password`), la configuration des zones et seuils, la réception MQTT, l'affichage temps réel (compteurs + vidéo annotée) et l'évaluation des alertes (**Resend** + in-app).
+| `R1`, `R3`, `R5`, `R11`, `R14`, `R16`
+
+| **postgresql-db**
+| Base relationnelle persistante stockant les parkings, les zones (`spot_id`), les paramètres d'alerte, les comptes Admin hachés et l'historique complet des observations.
+| `R1`, `R6`
+
+| **grafana-analytics**
+| Moteur de visualisation branché en lecture seule sur PostgreSQL pour explorer l'évolution du taux d'occupation par période et les moyennes horaires/journalières pondérées par durée.
+| `R7`, `R13`
+|===
+
+.Interfaces de Niveau 1
+[cols="2,4", options="header"]
+|===
+| Interface | Description
+
+| **Flux Vidéo / Caméra**
+| Entrée brute (fichier `.mp4` en V1, flux `RTSP/HTTP` en V2) consommée par `vision-service`.
+
+| **Admin & Config UI (Auth HTTPS)**
+| Interface protégée par `username` + `password` permettant à l'administrateur de définir les polygones de places, la source vidéo et les seuils (`R1`, `R14`).
+
+| **Vue Live & Dispo**
+| Interface publique (lecture seule) affichant les places libres/occupées, le taux d'occupation et le flux annoté (`R3`).
+
+| **API Resend (E-mail)**
+| Interface REST HTTPS sortante utilisée par `fastapi-web-ui` pour envoyer les alertes de saturation au gestionnaire (`R5`, `R11`).
+
+| **Grafana Web UI**
+| Interface analytique dédiée au gestionnaire pour consulter les courbes historiques et les périodes chargées (`R7`, `R13`).
+|===
+
+=== Niveau 2 — Décomposition interne (Vision & Backend)
+
+Le diagramme suivant détaille les modules Python à implémenter dans `vision-service` et `fastapi-web-ui` :
+
+.Niveau 2 — Modules internes de vision-service et fastapi-web-ui
+image::5_2_level2_modules.png[Niveau 2 modules internes, width=100%]
+
+==== `vision-service` (Boîte blanche)
+
+[cols="2,4,2", options="header"]
+|===
+| Module | Rôle et responsabilités | Entrées / Sorties
+
+| `StreamCapture`
+| Ouvre le fichier vidéo (V1) ou le flux RTSP/HTTP (V2), cadencé à la fréquence d'analyse configurée. Surveille la réception des trames (**watchdog `> 10 s`**) et gère la reconnexion automatique en V2 (`R8`, `R9`, `R12`).
+| Entrée : URL/fichier vidéo + config +
+Sortie : trame RGB + statut flux
+
+| `YOLODetector`
+| Exécute le modèle **YOLO préentraîné** (ou fine-tuné) sur chaque image et filtre les classes véhicules (`car`, `motorcycle`, `bus`, `truck`) (`R2`, `R15`).
+| Entrée : trame RGB +
+Sortie : liste de bounding boxes + scores
+
+| `ZoneIoUMatcher`
+| Calcule le recouvrement (**IoU**) entre chaque boîte véhicule détectée et les polygones de places configurés (`spot_id`). Produit l'état brut `occupied` ou `vacant` (`R2`).
+| Entrée : bounding boxes + polygones +
+Sortie : états bruts par `spot_id`
+
+| `StateStabilizer`
+| Applique la confirmation temporelle sur `N` frames concordantes (`R10`) et bascule les places vers `unknown` en cas de coupure `> 10 s` (`R9`).
+| Entrée : états bruts + statut flux +
+Sortie : transitions confirmées (`occupied`/`vacant`/`unknown`)
+
+| `FrameAnnotator`
+| Dessine les rectangles **vert** (`vacant`), **rouge** (`occupied`) et **gris/orange** (`unknown`), les identifiants `spot_id` et les compteurs sur le flux vidéo temps réel (`R3`).
+| Entrée : trame RGB + états confirmés +
+Sortie : flux HTTP MJPEG vers `fastapi-web-ui`
+
+| `MQTTPublisher`
+| Sérialise chaque observation `{spot_id, state, timestamp, video_time}` en JSON et la publie sur MQTT avec reconnexion automatique (`R4`, `R12`).
+| Entrée : observations confirmées +
+Sortie : messages MQTT
+|===
+
+==== `fastapi-web-ui` (Boîte blanche)
+
+[cols="2,4,2", options="header"]
+|===
+| Module | Rôle et responsabilités | Interfaces / Routes
+
+| `AuthRouter & Security`
+| Gère la connexion Admin par `username` + `password`, la vérification des mots de passe hachés (bcrypt/argon2) et les jetons/sessions sécurisés (`R14`).
+| `POST /auth/login`, `POST /auth/logout`
+
+| `ConfigController`
+| Routes protégées pour créer/modifier les zones de places (refus des `spot_id` dupliqués, `R1`), configurer la source vidéo et les paramètres d'alerte (`threshold`, `hold_seconds`, `reactivation_threshold`).
+| `GET/PUT /api/spots`, `PUT /api/settings`
+
+| `LiveStreamRouter`
+| Relaye la vidéo annotée (**HTTP MJPEG**), diffuse l'état courant des places, le taux d'occupation (indisponible si un état est `unknown`, `R9`) et les notifications in-app via **SSE** (`R3`, `R16`).
+| `GET /`, `GET /video_feed`, `GET /api/status`, `GET /api/events` (SSE)
+
+| `MQTTConsumerWorker`
+| S'abonne au broker MQTT avec reconnexion automatique (`R12`), valide les observations sans altérer `spot_id`, `state` ni `timestamp` (`R4`), puis notifie le dépôt et le moteur d'alerte.
+| Abonnement MQTT `parking/+/spots/+/state`
+
+| `ParkingRepository`
+| Couche d'accès **PostgreSQL** gérant les tables `spots`, `observations` (avec `video_time` et `processed_at`, `R6`), `alert_events` et `users`.
+| SQL (SQLAlchemy)
+
+| `AlertEngine`
+| Calcule le taux d'occupation courant sur places connues (`R3`), suspend l'alerte si `unknown` (`R9`), vérifie le dépassement du seuil, la durée de maintien et l'hystérésis de réactivation (`R5`, `R11`).
+| Appel interne depuis `MQTTConsumerWorker`
+
+| `ResendNotifier & InAppFeed`
+| Envoie l'e-mail via l'API **Resend** et pousse simultanément une bannière/notification persistée dans l'interface web du gestionnaire (`R5`, `R11`).
+| REST HTTPS `api.resend.com/emails` + flux SSE UI
+|===

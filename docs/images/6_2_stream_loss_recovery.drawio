@@ -1,0 +1,157 @@
+<mxfile host="Electron">
+  <diagram name="sd Scénario V2 — Perte de flux (&gt;10s) et Reprise auto" id="seq">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="990" pageHeight="776" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="frame" value="sd Scénario V2 — Perte de flux (&gt;10s) et Reprise auto" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;recursiveResize=0;container=1;collapsible=0;width=401;height=26;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="1" vertex="1">
+          <mxGeometry as="geometry" x="10" y="10" width="970" height="756" />
+        </mxCell>
+        <mxCell id="p_cam" value="Serveur Flux V2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="-1" y="48" width="112" height="44" />
+        </mxCell>
+        <mxCell id="ll_cam" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="55" y="92" as="sourcePoint" />
+            <mxPoint x="55" y="734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p_vis" value=":VisionService" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="167" y="48" width="112" height="44" />
+        </mxCell>
+        <mxCell id="ll_vis" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="223" y="92" as="sourcePoint" />
+            <mxPoint x="223" y="734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p_mqtt" value=":MQTTBroker" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="335" y="48" width="112" height="44" />
+        </mxCell>
+        <mxCell id="ll_mqtt" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="92" as="sourcePoint" />
+            <mxPoint x="391" y="734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p_api" value=":FastAPIBackend" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="503" y="48" width="112" height="44" />
+        </mxCell>
+        <mxCell id="ll_api" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="559" y="92" as="sourcePoint" />
+            <mxPoint x="559" y="734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p_ui" value=":WebUI" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="671" y="48" width="112" height="44" />
+        </mxCell>
+        <mxCell id="ll_ui" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="727" y="92" as="sourcePoint" />
+            <mxPoint x="727" y="734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p_res" value=":Resend" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="839" y="48" width="112" height="44" />
+        </mxCell>
+        <mxCell id="ll_res" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="895" y="92" as="sourcePoint" />
+            <mxPoint x="895" y="734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note_0" value="Coupure du flux vidéo (&gt; 10 s)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1;fontSize=9.5;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="35" y="126" width="900" height="24" />
+        </mxCell>
+        <mxCell id="m_1" value="1. Interruption flux RTSP / HTTP" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="55" y="180" as="sourcePoint" />
+            <mxPoint x="223" y="180" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_2" value="2. Watchdog &gt; 10 s -&gt; state = unknown" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;edgeStyle=orthogonalEdgeStyle;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="223" y="214" as="sourcePoint" />
+            <mxPoint x="223" y="236" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="271" y="214" />
+              <mxPoint x="271" y="236" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_3" value="3. Publish {spot_id, state: unknown, ts}" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="223" y="264" as="sourcePoint" />
+            <mxPoint x="391" y="264" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_4" value="4. Délivre état unknown" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="306" as="sourcePoint" />
+            <mxPoint x="559" y="306" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_5" value="5. Signale flux perdu + taux global indisponible" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="559" y="348" as="sourcePoint" />
+            <mxPoint x="727" y="348" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_6" value="6. Suspend nouvelles alertes Resend (R9)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;edgeStyle=orthogonalEdgeStyle;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="559" y="382" as="sourcePoint" />
+            <mxPoint x="559" y="404" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="607" y="382" />
+              <mxPoint x="607" y="404" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note_7" value="Retour de la caméra &amp; reprise automatique (&lt; 10 s, R12)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1;fontSize=9.5;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="35" y="420" width="900" height="24" />
+        </mxCell>
+        <mxCell id="m_8" value="7. Reconnexion auto et reprise des frames" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="55" y="474" as="sourcePoint" />
+            <mxPoint x="223" y="474" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_9" value="8. YOLO + confirmation N frames" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;edgeStyle=orthogonalEdgeStyle;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="223" y="508" as="sourcePoint" />
+            <mxPoint x="223" y="530" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="271" y="508" />
+              <mxPoint x="271" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_10" value="9. Publish états confirmés (occupied/vacant)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="223" y="558" as="sourcePoint" />
+            <mxPoint x="391" y="558" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_11" value="10. Reprend persistance &amp; calcul du taux" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="600" as="sourcePoint" />
+            <mxPoint x="559" y="600" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_12" value="11. Réaffiche état courant (&lt; 10 s)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="559" y="642" as="sourcePoint" />
+            <mxPoint x="727" y="642" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_13" value="12. Réactive évaluation des seuils (hystérésis)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="559" y="684" as="sourcePoint" />
+            <mxPoint x="895" y="684" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,30 @@
+[[section-runtime-view]]
+== Vue d'Exécution
+
+Cette section illustre le comportement dynamique du système à travers les deux scénarios d'exécution les plus critiques : le **scénario nominal** (de l'authentification Admin jusqu'à l'alerte) et le **scénario de perte de flux et reprise automatique (V2)**.
+
+=== Scénario 1 — Scénario nominal : Détection, Affichage et Alerte
+
+Ce scénario décrit le flux complet sur un parking de 10 places (`P-01` à `P-10`), avec un seuil d'alerte à `90 %` :
+
+.Scénario nominal — Authentification, détection temps réel, persistance et alerte
+image::6_1_nominal_flow.png[Scénario nominal, width=100%]
+
+1. **Authentification et configuration (Admin) :** l'administrateur se connecte via `username` + `password` (`POST /auth/login`, `R14`), dessine les polygones des 10 places (`spot_id` uniques, `R1`) et configure le seuil à `90 %` (sauvegardés dans `PostgreSQL` et chargés par `VisionService`).
+2. **Capture et inférence :** pour chaque trame vidéo analysée, `VisionService` exécute **YOLO**, calcule l'**IoU** avec chaque zone (`R2`) et confirme les changements d'état sur `N` frames consécutives (`R10`).
+3. **Diffusion double flux :**
+   * Le flux vidéo annoté (**HTTP MJPEG** : rectangles **verts** pour `vacant`, **rouges** pour `occupied`) est transmis à l'interface Web (`R3`, `R16`).
+   * L'observation `{spot_id: "P-09", state: "occupied", timestamp}` est publiée sur **MQTT** (unique bus d'événements) sans modification (`R4`).
+4. **Stockage et visualisation :** `FastAPIBackend` reçoit le message MQTT, enregistre l'observation dans `PostgreSQL` (`R6`) et met à jour les compteurs via **SSE** (`9 occupées / 1 libre = 90 %`). **Grafana** exploite ces données pour les courbes historiques et moyennes (`R7`, `R13`).
+5. **Déclenchement de l'alerte (`R5`, `R11`) :** le taux passant de `80 %` à `90 %` (maintenu `10 s` en V2), le moteur d'alerte envoie **un seul e-mail** via **Resend** et affiche une notification dans l'application. L'alerte ne se répétera pas tant que l'occupation ne redescend pas sous le seuil de réactivation (`< 80 %` en V2).
+
+=== Scénario 2 — Surveillance V2 : Perte de flux (`> 10 s`) et Reprise automatique
+
+Ce scénario garantit la conformité aux exigences de fiabilité **V2** (`R9`, `R12`) lorsque le serveur de flux vidéo distant (ou la caméra) se coupe puis revient :
+
+.Scénario V2 — Perte de flux vidéo, passage en état unknown et reprise automatique
+image::6_2_stream_loss_recovery.png[Scénario perte de flux et reprise, width=100%]
+
+1. **Détection de la coupure (`> 10 s`) :** si aucune trame valide n'est reçue pendant plus de `10 s`, le watchdog de `VisionService` bascule l'état des places concernées vers `unknown` et le publie sur **MQTT** (`R9`).
+2. **Protection métier (`R9`) :** `FastAPIBackend` met à jour l'interface Web en signalant l'indisponibilité du flux et le fait que **le taux global actuel est indisponible** (les places `unknown` ne sont jamais comptées comme libres). Les nouvelles alertes **Resend** basées sur le taux global sont suspendues.
+3. **Reprise automatique (`R12`) :** dès le retour du flux caméra (ou après reconnexion du broker/service), `VisionService` réanalyse les trames, reconfirme l'état des places et republie les observations valides. L'état courant est de nouveau affiché et exploitable dans les **`10 s`** suivant le retour du composant.

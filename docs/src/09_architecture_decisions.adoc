@@ -1,0 +1,50 @@
+[[section-architecture-decisions]]
+== Décisions d'Architecture (ADR)
+
+Cette section justifie les choix technologiques structurants retenus face aux exigences `R1`–`R18` et à la contrainte `OC2`.
+
+=== ADR-01 — YOLO préentraîné + IoU pour la détection d'occupation
+
+Problème:: Déterminer l'état `occupied` / `vacant` de chaque place (`R2`) en visant `F1 ≥ 0,90` (`R15`) sans dépendre d'un seul décor de parking.
+Alternatives envisagées::
+1. Classifieur léger par patch (`15×15` pixels, SVM) : rapide sur CPU mais très sensible aux changements de lumière, d'ombre et d'angle.
+2. CNN entraîné de zéro : exige un large jeu annoté dès le départ.
+3. **YOLO préentraîné (véhicules) + chevauchement IoU avec les polygones de places.**
+Décision:: Retenir **YOLO + IoU**. Il ignore les piétons/objets hors classes véhicules, généralise sans réentraînement initial et autorise un fine-tuning ciblé si `F1 < 0,90` sur le parking évalué.
+
+=== ADR-02 — MLflow pour le suivi des expériences et le registre de modèles
+
+Problème:: Garantir la traçabilité des évaluations (`R15`), comparer objectivement les versions de modèles/seuils IoU et reproduire le modèle déployé (`R18`).
+Alternatives envisagées:: Sauvegarde manuelle de fichiers `.pt` dans le dépôt Git (pollue Git et perd les métriques) vs **MLflow Tracking & Model Registry**.
+Décision:: Utiliser **MLflow** (conteneur Docker dédié) pour journaliser `Precision`, `Recall`, `F1-score` et la matrice de confusion, et servir la version validée (`@champion`) au `vision-service`.
+
+=== ADR-03 — MQTT comme unique bus d'événements + HTTP MJPEG / SSE pour l'UI
+
+Problème:: Diffuser sans altération les observations vers l'affichage, le stockage et l'alerte (`R4`) tout en affichant la vidéo annotée dans un navigateur (`R3`) sans multiplier les protocoles redondants.
+Alternatives envisagées::
+1. Tout faire via appels REST synchrones : couple fortement la vision et le backend.
+2. Ajouter un WebSocket en plus de MQTT : redondant pour des mises à jour unidirectionnelles vers le navigateur.
+3. **MQTT pour les événements backend + HTTP MJPEG (vidéo) + SSE (compteurs/alertes UI).**
+Décision:: Conserver **MQTT** comme unique bus d'événements asynchrone (avec reconnexion auto `R12`), utiliser **HTTP MJPEG** pour le flux vidéo annoté et **SSE** pour pousser compteurs et notifications in-app sur HTTP standard.
+
+=== ADR-04 — PostgreSQL + Grafana pour l'historique et l'analytique
+
+Problème:: Conserver un historique fiable après redémarrage (`R6`), filtrer par période (`R7`) et calculer des moyennes horaires/journalières pondérées (`R13`).
+Alternatives envisagées:: Fichiers CSV/SQLite + graphiques codés à la main vs **PostgreSQL + Grafana**.
+Décision:: Utiliser **PostgreSQL** pour la robustesse des requêtes temporelles et la concurrence, couplé à **Grafana** en lecture seule pour produire nativement les graphiques historiques et agrégations sans réinventer de moteur de visualisation.
+
+=== ADR-05 — FastAPI + Interface Web dédiée avec Auth Admin (`username` / `password`)
+
+Problème:: Grafana ne permet ni de dessiner des polygones sur la vidéo, ni de streamer le flux annoté vert/rouge, ni de gérer l'authentification Admin de configuration (`R1`, `R3`, `R14`).
+Décision:: Implémenter un portail Web léger servi par **FastAPI** : vue publique en lecture seule pour les conducteurs, vidéo annotée en direct + panneau Admin protégé par `username` / `password` (`R14`) pour les zones, sources vidéo et seuils.
+
+=== ADR-06 — Resend + Notifications In-App pour les alertes
+
+Problème:: Prévenir le gestionnaire immédiatement dans l'application et à distance par e-mail lors d'un épisode de saturation (`R5`, `R11`).
+Alternatives envisagées:: Serveur SMTP auto-hébergé (complexe et souvent bloqué/classé spam) vs API transactionnelle **Resend**.
+Décision:: Combiner une bannière persistée **in-app** (SSE) et l'API HTTPS **Resend** pour des e-mails fiables avec journalisation dans `alert_events`.
+
+=== ADR-07 — Simulation du direct par serveur de flux RTSP/HTTP, Docker Compose et CI/CD Self-Hosted
+
+Problème:: Valider la V2 (`R8`, `R9`, `R12`) en contexte académique sans matériel caméra permanent ni GPU Linux pour CARLA, tout en assurant une exécution reproductible sur macOS et Windows (`R18`).
+Décision:: Simuler la caméra distante V2 via un conteneur **FFmpeg / MediaMTX (RTSP/HTTP)** (remplaçable sans modification de code par une caméra IP ou CARLA), orchestrer tous les services via **Docker Compose** et automatiser tests, validation MLflow et déploiement via un **runner CI/CD self-hosted** (macOS / Windows).
