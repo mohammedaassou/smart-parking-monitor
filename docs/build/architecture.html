@@ -1314,7 +1314,7 @@ Sortie : messages MQTT</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>ParkingRepository</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Couche d&#8217;accès <strong>PostgreSQL</strong> gérant les tables <code>spots</code>, <code>observations</code> (avec <code>video_time</code> et <code>processed_at</code>, <code>R6</code>), <code>alert_events</code> et <code>users</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Couche d&#8217;accès <strong>PostgreSQL</strong> gérant les tables <code>spots</code>, <code>observations</code> (avec <code>video_time_sec</code> et <code>processed_at</code>, <code>R6</code>), <code>alert_rules</code>, <code>alert_events</code> et <code>admin_users</code>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">SQL (SQLAlchemy)</p></td>
 </tr>
 <tr>
@@ -1468,7 +1468,7 @@ Sortie : messages MQTT</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>mlflow-server</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Serveur <strong>MLflow</strong> (Tracking + Model Registry) stockant les métriques d&#8217;évaluation (<code>F1</code>, <code>Precision</code>, <code>Recall</code>, matrice de confusion) et les poids YOLO versionnés.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>5000</code>, volume <code>mlflow_artifacts</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>5001:5000</code> (port hôte <code>5001</code>), volume <code>mlflow_data</code></p></td>
 </tr>
 </tbody>
 </table>

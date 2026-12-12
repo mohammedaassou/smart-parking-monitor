@@ -38,7 +38,7 @@ image::7_1_deployment.png[Vue de déploiement, width=100%]
 
 | `mlflow-server`
 | Serveur **MLflow** (Tracking + Model Registry) stockant les métriques d'évaluation (`F1`, `Precision`, `Recall`, matrice de confusion) et les poids YOLO versionnés.
-| `5000`, volume `mlflow_artifacts`
+| `5001:5000` (port hôte `5001`), volume `mlflow_data`
 |===
 
 === Pipeline CI/CD Self-Hosted (macOS / Windows)

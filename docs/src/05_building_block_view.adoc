@@ -124,7 +124,7 @@ Sortie : messages MQTT
 | Abonnement MQTT `parking/+/spots/+/state`
 
 | `ParkingRepository`
-| Couche d'accès **PostgreSQL** gérant les tables `spots`, `observations` (avec `video_time` et `processed_at`, `R6`), `alert_events` et `users`.
+| Couche d'accès **PostgreSQL** gérant les tables `spots`, `observations` (avec `video_time_sec` et `processed_at`, `R6`), `alert_rules`, `alert_events` et `admin_users`.
 | SQL (SQLAlchemy)
 
 | `AlertEngine`
