@@ -1,0 +1,28 @@
+{
+  "title": "Smart Parking — Occupancy History",
+  "uid": "smart-parking-history",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Occupancy Rate (%) Over Selected Period",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('minute', observed_at) AS time, 100.0 * AVG(CASE WHEN state = 'occupied' THEN 1.0 WHEN state = 'vacant' THEN 0.0 ELSE NULL END) AS \"Occupancy %\" FROM observations WHERE $__timeFilter(observed_at) AND state <> 'unknown' GROUP BY 1 ORDER BY 1;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100 },
+        "overrides": []
+      }
+    }
+  ]
+}

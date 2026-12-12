@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     mqtt_port: int = 1883
     mqtt_topic_prefix: str = "parking"
 
+    resend_api_key: str = ""
+    alert_from_email: str = "alerts@example.com"
+    grafana_url: str = "http://localhost:3000"
+
 
 @lru_cache
 def get_settings() -> Settings:

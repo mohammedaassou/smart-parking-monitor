@@ -77,13 +77,42 @@ services:
         condition: service_started
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parking_user}:${POSTGRES_PASSWORD:-parking_pass_change_me}@postgres:5432/${POSTGRES_DB:-smart_parking}
-      APP_SECRET_KEY: ${APP_SECRET_KEY:-change-this-to-a-long-random-secret-key}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-change-this-to-a-long-random-secret-key-32bytes-min}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change_me_admin_pass}
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      ALERT_FROM_EMAIL: ${ALERT_FROM_EMAIL:-alerts@example.com}
+      GRAFANA_URL: http://localhost:3000
     ports:
       - "8000:8000"
+
+  vision-service:
+    build:
+      context: .
+      dockerfile: vision_service/Dockerfile
+    image: smart_parking_vision:local
+    container_name: smart_parking_vision
+    restart: unless-stopped
+    depends_on:
+      fastapi-web-ui:
+        condition: service_started
+      mosquitto:
+        condition: service_started
+      mlflow:
+        condition: service_started
+    environment:
+      VIDEO_SOURCE_TYPE: ${VIDEO_SOURCE_TYPE:-mp4}
+      VIDEO_SOURCE_URI: ${VIDEO_SOURCE_URI:-/data/videos/sample.mp4}
+      BACKEND_API_URL: http://fastapi-web-ui:8000
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_MODEL_NAME: ${MLFLOW_MODEL_NAME:-parking-yolo}
+      MLFLOW_MODEL_ALIAS: ${MLFLOW_MODEL_ALIAS:-champion}
+    volumes:
+      - ./data:/data:ro
 
 volumes:
   pg_data:

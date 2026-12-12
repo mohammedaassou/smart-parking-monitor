@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from backend.auth import require_admin
 from backend.db import get_db
+from backend.live_state import live_store
 from backend.models import AdminUser
 from backend.repository import ParkingRepository
 from backend.schemas import (
@@ -37,6 +38,7 @@ def update_spots(
         saved = repo.replace_spots(payload.spots)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    live_store.set_configured_spots([s.spot_id for s in saved])
     return [
         SpotOut(id=s.id, spot_id=s.spot_id, polygon=s.polygon_json, is_active=s.is_active)
         for s in saved
