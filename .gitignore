@@ -1,0 +1,17 @@
+# Environments & Secrets
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# OS & Editor
+.DS_Store
+
+# Runtime & ML artifacts
+mlruns/
+mlartifacts/
+*.pt
+*.onnx
+data/videos/*.mp4
+docs/build/
