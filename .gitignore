@@ -15,3 +15,6 @@ mlartifacts/
 *.onnx
 data/videos/*.mp4
 docs/build/
+backend/reports/
+data_/
+clf-data.zip

@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+__pycache__
+*.pyc
+clf-data
+clf-data.zip
+data/videos
+docs
+generated_images
+mlruns
+mlartifacts
+model.p
+*.drawio
