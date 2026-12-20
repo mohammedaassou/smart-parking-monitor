@@ -8,72 +8,78 @@
           <mxGeometry as="geometry" x="10" y="10" width="940" height="600" />
         </mxCell>
         <mxCell id="sys" value="smart-parking" style="shape=folder;fontStyle=1;tabWidth=150;tabHeight=26;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=12;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="320" y="190" width="290" height="220" />
+          <mxGeometry as="geometry" x="315" y="175" width="315" height="255" />
         </mxCell>
-        <mxCell id="c_vis_i" value="" style="shape=component;fillColor=#EDE9FE;strokeColor=#6D28D9;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="18" y="44" width="22" height="18" />
+        <mxCell id="c_ml_i" value="" style="shape=component;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="18" y="42" width="22" height="18" />
         </mxCell>
-        <mxCell id="c_vis" value="+ vision-service (YOLO + IoU)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="46" y="40" width="230" height="26" />
+        <mxCell id="c_ml" value="+ ml-pipeline &amp; mlflow (@champion)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="46" y="38" width="260" height="26" />
         </mxCell>
-        <mxCell id="c_api_i" value="" style="shape=component;fillColor=#EDE9FE;strokeColor=#6D28D9;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="18" y="80" width="22" height="18" />
+        <mxCell id="c_vis_i" value="" style="shape=component;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="18" y="78" width="22" height="18" />
         </mxCell>
-        <mxCell id="c_api" value="+ fastapi-web-ui (Live &amp; Admin)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="46" y="76" width="230" height="26" />
+        <mxCell id="c_vis" value="+ vision-service (SpotPredictor)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="46" y="74" width="260" height="26" />
+        </mxCell>
+        <mxCell id="c_api_i" value="" style="shape=component;fillColor=#D1FAE5;strokeColor=#059669;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="18" y="114" width="22" height="18" />
+        </mxCell>
+        <mxCell id="c_api" value="+ backend-api (api / services / db)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="46" y="110" width="260" height="26" />
         </mxCell>
         <mxCell id="c_mqtt_i" value="" style="shape=component;fillColor=#EDE9FE;strokeColor=#6D28D9;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="18" y="116" width="22" height="18" />
+          <mxGeometry as="geometry" x="18" y="150" width="22" height="18" />
         </mxCell>
-        <mxCell id="c_mqtt" value="+ mqtt-broker" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="46" y="112" width="230" height="26" />
+        <mxCell id="c_mqtt" value="+ mqtt-broker (Mosquitto)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="46" y="146" width="260" height="26" />
         </mxCell>
         <mxCell id="c_db_i" value="" style="shape=component;fillColor=#EDE9FE;strokeColor=#6D28D9;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="18" y="152" width="22" height="18" />
+          <mxGeometry as="geometry" x="18" y="186" width="22" height="18" />
         </mxCell>
         <mxCell id="c_db" value="+ postgresql-db" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="46" y="148" width="230" height="26" />
+          <mxGeometry as="geometry" x="46" y="182" width="260" height="26" />
         </mxCell>
         <mxCell id="c_graf_i" value="" style="shape=component;fillColor=#EDE9FE;strokeColor=#6D28D9;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="18" y="188" width="22" height="18" />
+          <mxGeometry as="geometry" x="18" y="222" width="22" height="18" />
         </mxCell>
-        <mxCell id="c_graf" value="+ grafana-analytics" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
-          <mxGeometry as="geometry" x="46" y="184" width="230" height="26" />
+        <mxCell id="c_graf" value="+ grafana-analytics (UI unique)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+          <mxGeometry as="geometry" x="46" y="218" width="260" height="26" />
         </mxCell>
-        <mxCell id="ext_cam" value="Source Vidéo / Caméra fixe" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="350" y="50" width="230" height="70" />
+        <mxCell id="ext_cam" value="Vidéos .mp4 &amp; Masques&#10;(1 masque par caméra)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="352" y="45" width="240" height="70" />
         </mxCell>
         <mxCell id="ext_resend" value="Resend (Service E-mail)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="740" y="275" width="190" height="70" />
+          <mxGeometry as="geometry" x="740" y="270" width="185" height="70" />
         </mxCell>
         <mxCell id="act_admin" value="Administrateur" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="65" y="195" width="32" height="60" />
+          <mxGeometry as="geometry" x="65" y="185" width="32" height="60" />
         </mxCell>
-        <mxCell id="act_drv" value="Conducteur" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
+        <mxCell id="act_prof" value="Professeur / Évaluateur" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="65" y="345" width="32" height="60" />
         </mxCell>
-        <mxCell id="act_mgr" value="Gestionnaire" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="449" y="490" width="32" height="60" />
+        <mxCell id="act_mgr" value="Conducteur / Gestionnaire" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=3;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="456" y="495" width="32" height="60" />
         </mxCell>
-        <mxCell id="f_cam" value="Flux vidéo / images fixes&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="frame" edge="1" source="ext_cam" target="sys">
+        <mxCell id="f_cam" value="Vidéos .mp4 + mask.png&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="frame" edge="1" source="ext_cam" target="sys">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="f_adm" value="Authentification, zones (spot_id)&#10;et seuils d'alerte&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.28;" parent="frame" edge="1" source="act_admin" target="sys">
+        <mxCell id="f_adm" value="draw_spots.py, Auth /docs,&#10;zones &amp; seuils&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.25;" parent="frame" edge="1" source="act_admin" target="sys">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="f_drv" value="Consulte les places libres&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0;exitY=0.78;entryX=1;entryY=0.5;" parent="frame" edge="1" source="sys" target="act_drv">
+        <mxCell id="f_prof" value="Consulte MLflow (F1, matrices)&#10;&amp; .mp4 annoté&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.78;" parent="frame" edge="1" source="act_prof" target="sys">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="f_res" value="Envoie e-mail d'alerte&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.55;entryX=0;entryY=0.5;" parent="frame" edge="1" source="sys" target="ext_resend">
+        <mxCell id="f_res" value="Envoie e-mail d'alerte&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="frame" edge="1" source="sys" target="ext_resend">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="f_mgr" value="Live vidéo, alertes in-app&#10;et historique Grafana&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="frame" edge="1" source="sys" target="act_mgr">
+        <mxCell id="f_mgr" value="Dashboards live &amp; historique&#10;(Grafana :3000)&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="frame" edge="1" source="sys" target="act_mgr">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
         <mxCell id="f_res_mgr" value="Notification e-mail&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" parent="frame" edge="1" source="ext_resend" target="act_mgr">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
-              <mxPoint x="835" y="520" />
+              <mxPoint x="832" y="525" />
             </Array>
           </mxGeometry>
         </mxCell>

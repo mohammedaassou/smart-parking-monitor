@@ -1,11 +1,11 @@
 [[section-building-block-view]]
 == Vue des Blocs de Construction
 
-Cette section décrit la décomposition statique du système **Smart Parking** en blocs de construction réutilisables, depuis la vue globale (**Niveau 1**) jusqu'aux modules internes de chaque service applicatif (**Niveau 2**).
+Cette section décrit l'architecture statique du système **Smart Parking** avec une correspondance **1-pour-1** entre les blocs conceptuels et l'arborescence réelle du code source (`models_training/`, `vision_service/`, `desktop_front_app/`, `backend/`).
 
 === Niveau 1 — Vue boîte blanche de `smart-parking`
 
-Le diagramme ci-dessous détaille les cinq blocs principaux qui composent `smart-parking` ainsi que les interfaces exposées ou consommées aux frontières du système :
+Le système sépare clairement l'**évaluation hors-ligne** (`models_training` -> `mlflow-server`) de la **chaîne d'exécution Docker** (`vision-service` -> `mqtt-broker` -> `backend-api` -> `postgresql-db` -> `grafana-analytics`) et du client local **`desktop_front_app/`** :
 
 .Niveau 1 — Blocs de construction principaux de smart-parking
 image::5_1_level1_architecture.png[Niveau 1 smart-parking, width=100%]
@@ -13,125 +13,167 @@ image::5_1_level1_architecture.png[Niveau 1 smart-parking, width=100%]
 .Blocs contenus (Niveau 1)
 [cols="2,4,2", options="header"]
 |===
-| Bloc de construction | Responsabilité | Exigences associées
+| Bloc de construction | Responsabilité | Exigences
 
-| **vision-service**
-| Lit la vidéo (V1) ou le flux caméra fixe (V2), détecte les véhicules avec **YOLO**, calcule le chevauchement **IoU** par zone (`spot_id`), stabilise les changements d'état (`N` frames, perte de flux `> 10 s` -> `unknown`), annote la vidéo (vert/rouge/gris) et publie les observations sur MQTT.
-| `R2`, `R4`, `R8`–`R10`, `R15`
+| **models-training** (`models_training/`)
+| Pipeline hors-ligne léger : génère `manifest.json` depuis vidéo + masque (`dataset.py`), benchmark `YOLOPredictor` sur jeu de test et promeut **`@champion`** dans MLflow si `F1 ≥ 0,90`.
+| `R15`
 
-| **mqtt-broker**
-| Bus de messagerie **Mosquitto** assurant la distribution asynchrone et découplée des observations `{spot_id, state, timestamp, video_time}` entre la vision et le backend.
+| **mlflow-server** (`infra/mlflow/`)
+| Serveur **MLflow** Tracking & Model Registry (`--serve-artifacts`) stockant les métriques, matrices de confusion et poids `.pt` YOLO dans `mlflow_data`.
+| `R15`, `R18`
+
+| **vision-service** (`vision_service/`)
+| Service headless : lit la vidéo `.mp4`, charge le modèle YOLO `@champion` (`YOLOPredictor`), produit les observations `{spot_id, state, confidence, video_time_sec}`, exporte optionnellement un `.mp4` annoté, publie sur MQTT et expose les helpers masques (`spot_helpers.py`).
+| `R1`–`R4`, `R16`, `R17`
+
+| **mqtt-broker** (`mosquitto`)
+| Broker **Eclipse Mosquitto** assurant la transmission asynchrone et découplée des observations JSON entre `vision-service` et `backend-api`.
 | `R4`, `R12`
 
-| **fastapi-web-ui**
-| Backend **FastAPI** + Interface Web : gère l'authentification Admin (`username`/`password`), la configuration des zones et seuils, la réception MQTT, l'affichage temps réel (compteurs + vidéo annotée) et l'évaluation des alertes (**Resend** + in-app).
-| `R1`, `R3`, `R5`, `R11`, `R14`, `R16`
+| **backend-api** (`backend/`)
+| Service **FastAPI** structuré en couches (`api/`, `services/`, `db/`) : authentification Admin (`username`/`password`), gestion REST des places et seuils, consommation MQTT, stockage PostgreSQL et alertes e-mail **Resend**.
+| `R1`, `R4`–`R7`, `R11`, `R14`
 
-| **postgresql-db**
-| Base relationnelle persistante stockant les parkings, les zones (`spot_id`), les paramètres d'alerte, les comptes Admin hachés et l'historique complet des observations.
+| **postgresql-db** (`postgres`)
+| Base relationnelle persistante stockant parkings, places (`spot_id`), observations horodatées (`video_time_sec` & `processed_at`), règles/journaux d'alertes et comptes Admin.
 | `R1`, `R6`
 
-| **grafana-analytics**
-| Moteur de visualisation branché en lecture seule sur PostgreSQL pour explorer l'évolution du taux d'occupation par période et les moyennes horaires/journalières pondérées par durée.
-| `R7`, `R13`
+| **grafana-analytics** (`grafana`)
+| Unique tableau de bord utilisateur (lecture seule sur PostgreSQL, rafraîchissement `5 s`) : taux d'occupation courant, places libres/occupées, détail par place, historique par période et journal des alertes.
+| `R3`, `R7`
 |===
 
-.Interfaces de Niveau 1
-[cols="2,4", options="header"]
-|===
-| Interface | Description
+=== Niveau 2 — Structure exacte du code (`models_training`, `vision_service`, `desktop_front_app`, `backend`)
 
-| **Flux Vidéo / Caméra**
-| Entrée brute (fichier `.mp4` en V1, flux `RTSP/HTTP` en V2) consommée par `vision-service`.
+Chaque bloc applicatif est découpé en modules courts à responsabilité unique :
 
-| **Admin & Config UI (Auth HTTPS)**
-| Interface protégée par `username` + `password` permettant à l'administrateur de définir les polygones de places, la source vidéo et les seuils (`R1`, `R14`).
-
-| **Vue Live & Dispo**
-| Interface publique (lecture seule) affichant les places libres/occupées, le taux d'occupation et le flux annoté (`R3`).
-
-| **API Resend (E-mail)**
-| Interface REST HTTPS sortante utilisée par `fastapi-web-ui` pour envoyer les alertes de saturation au gestionnaire (`R5`, `R11`).
-
-| **Grafana Web UI**
-| Interface analytique dédiée au gestionnaire pour consulter les courbes historiques et les périodes chargées (`R7`, `R13`).
-|===
-
-=== Niveau 2 — Décomposition interne (Vision & Backend)
-
-Le diagramme suivant détaille les modules Python à implémenter dans `vision-service` et `fastapi-web-ui` :
-
-.Niveau 2 — Modules internes de vision-service et fastapi-web-ui
+.Niveau 2 — Modules internes et structure du code
 image::5_2_level2_modules.png[Niveau 2 modules internes, width=100%]
 
-==== `vision-service` (Boîte blanche)
+==== 1. `models_training/` — Évaluation YOLO hors-ligne
 
 [cols="2,4,2", options="header"]
 |===
-| Module | Rôle et responsabilités | Entrées / Sorties
+| Fichier / Module | Rôle et responsabilités | Entrées / Sorties
 
-| `StreamCapture`
-| Ouvre le fichier vidéo (V1) ou le flux RTSP/HTTP (V2), cadencé à la fréquence d'analyse configurée. Surveille la réception des trames (**watchdog `> 10 s`**) et gère la reconnexion automatique en V2 (`R8`, `R9`, `R12`).
-| Entrée : URL/fichier vidéo + config +
-Sortie : trame RGB + statut flux
+| `dataset.py`
+| Échantillonne les trames d'une vidéo `.mp4` + `mask.png` pour créer `manifest.json` (`build_test_manifest`).
+| Entrée : `.mp4` + `mask.png` +
+Sortie : trames + `manifest.json`
 
-| `YOLODetector`
-| Exécute le modèle **YOLO préentraîné** (ou fine-tuné) sur chaque image et filtre les classes véhicules (`car`, `motorcycle`, `bus`, `truck`) (`R2`, `R15`).
-| Entrée : trame RGB +
-Sortie : liste de bounding boxes + scores
+| `evaluate.py`
+| Évalue `YOLOPredictor` sur `manifest.json`, calcule `Precision`, `Recall`, `F1-score`, génère `confusion_matrix.png` et promeut **`@champion`** si `F1 ≥ 0,90` (`R15`).
+| Entrée : poids YOLO `.pt` + `manifest.json` +
+Sortie : run MLflow + tag `@champion`
 
-| `ZoneIoUMatcher`
-| Calcule le recouvrement (**IoU**) entre chaque boîte véhicule détectée et les polygones de places configurés (`spot_id`). Produit l'état brut `occupied` ou `vacant` (`R2`).
-| Entrée : bounding boxes + polygones +
-Sortie : états bruts par `spot_id`
-
-| `StateStabilizer`
-| Applique la confirmation temporelle sur `N` frames concordantes (`R10`) et bascule les places vers `unknown` en cas de coupure `> 10 s` (`R9`).
-| Entrée : états bruts + statut flux +
-Sortie : transitions confirmées (`occupied`/`vacant`/`unknown`)
-
-| `FrameAnnotator`
-| Dessine les rectangles **vert** (`vacant`), **rouge** (`occupied`) et **gris/orange** (`unknown`), les identifiants `spot_id` et les compteurs sur le flux vidéo temps réel (`R3`).
-| Entrée : trame RGB + états confirmés +
-Sortie : flux HTTP MJPEG vers `fastapi-web-ui`
-
-| `MQTTPublisher`
-| Sérialise chaque observation `{spot_id, state, timestamp, video_time}` en JSON et la publie sur MQTT avec reconnexion automatique (`R4`, `R12`).
-| Entrée : observations confirmées +
-Sortie : messages MQTT
+| `dataset/build_dataset.py`
+| Découpe les vignettes de chaque place (`empty/` et `not_empty/`) à partir d'une vidéo et de `spots.json` pour constituer un jeu d'images par place.
+| Entrée : `.mp4` + `spots.json` +
+Sortie : vignettes triées par classe
 |===
 
-==== `fastapi-web-ui` (Boîte blanche)
+==== 2. `vision_service/` — Service d'inférence vidéo
 
 [cols="2,4,2", options="header"]
 |===
-| Module | Rôle et responsabilités | Interfaces / Routes
+| Fichier / Module | Rôle et responsabilités | Entrées / Sorties
 
-| `AuthRouter & Security`
-| Gère la connexion Admin par `username` + `password`, la vérification des mots de passe hachés (bcrypt/argon2) et les jetons/sessions sécurisés (`R14`).
-| `POST /auth/login`, `POST /auth/logout`
+| `spot_helpers.py`
+| Helpers headless (zéro GUI) : extrait/génère `mask.png` + `spots.json` et synchronise PostgreSQL (`PUT /api/spots`, `R1`) pour `desktop_front_app/` et `models_training/`.
+| Entrée : polygones ou `mask.png` +
+Sortie : `mask.png` / `spots.json` + sync PostgreSQL
 
-| `ConfigController`
-| Routes protégées pour créer/modifier les zones de places (refus des `spot_id` dupliqués, `R1`), configurer la source vidéo et les paramètres d'alerte (`threshold`, `hold_seconds`, `reactivation_threshold`).
-| `GET/PUT /api/spots`, `PUT /api/settings`
+| `registry.py`
+| Télécharge le modèle **`@champion`** (`YOLOPredictor`) depuis **MLflow** via HTTP (`mlflow-artifacts:/`), avec repli sur `cfg.yolo_model_path`.
+| Entrée : config MLflow (`tracking_uri`, `@champion`) +
+Sortie : instance `YOLOPredictor`
 
-| `LiveStreamRouter`
-| Relaye la vidéo annotée (**HTTP MJPEG**), diffuse l'état courant des places, le taux d'occupation (indisponible si un état est `unknown`, `R9`) et les notifications in-app via **SSE** (`R3`, `R16`).
-| `GET /`, `GET /video_feed`, `GET /api/status`, `GET /api/events` (SSE)
+| `predictors.py`
+| Implémente `SpotPredictor` / `YOLOPredictor` (détection véhicules `YOLOv8` + appariement `ZoneIoUMatcher`).
+| Entrée : trame RGB + liste `SpotZone` +
+Sortie : liste `SpotPrediction`
 
-| `MQTTConsumerWorker`
-| S'abonne au broker MQTT avec reconnexion automatique (`R12`), valide les observations sans altérer `spot_id`, `state` ni `timestamp` (`R4`), puis notifie le dépôt et le moteur d'alerte.
-| Abonnement MQTT `parking/+/spots/+/state`
+| `capture.py`
+| Lit la vidéo `.mp4` image par image selon `frame_step`, en produisant `FramePacket` (`frame`, `video_time_sec`, `observed_at`).
+| Entrée : chemin `.mp4` +
+Sortie : flux `FramePacket`
 
-| `ParkingRepository`
-| Couche d'accès **PostgreSQL** gérant les tables `spots`, `observations` (avec `video_time_sec` et `processed_at`, `R6`), `alert_rules`, `alert_events` et `admin_users`.
-| SQL (SQLAlchemy)
+| `annotator.py`
+| Dessine les polygones **vert** (`vacant`) / **rouge** (`occupied`), l'ID `spot_id` et les compteurs pour exporter optionnellement une vidéo `.mp4` annotée de démonstration (`R3`).
+| Entrée : trame + prédictions +
+Sortie : trame annotée / `.mp4`
 
-| `AlertEngine`
-| Calcule le taux d'occupation courant sur places connues (`R3`), suspend l'alerte si `unknown` (`R9`), vérifie le dépassement du seuil, la durée de maintien et l'hystérésis de réactivation (`R5`, `R11`).
-| Appel interne depuis `MQTTConsumerWorker`
+| `publisher.py`
+| Publie chaque observation JSON `{spot_id, state, confidence, video_time_sec, observed_at, session_id}` sur le topic MQTT `parking/{id}/spots/{spot_id}/state` avec reconnexion auto (`R4`, `R12`).
+| Entrée : prédictions +
+Sortie : messages MQTT (QoS 1)
 
-| `ResendNotifier & InAppFeed`
-| Envoie l'e-mail via l'API **Resend** et pousse simultanément une bannière/notification persistée dans l'interface web du gestionnaire (`R5`, `R11`).
-| REST HTTPS `api.resend.com/emails` + flux SSE UI
+| `service.py` & `config.py`
+| Boucle principale concise : charge les spots depuis `/api/spots`, lit `capture.py`, appelle `predictor.predict()`, publie via `publisher.py` et écrit l'éventuel `.mp4` annoté.
+| Orchestration `vision-service`
+|===
+
+==== 3. `backend/` — API REST structurée en 3 couches (`api/`, `services/`, `db/`)
+
+[cols="2,4,2", options="header"]
+|===
+| Couche / Module | Rôle et responsabilités | Interfaces / Détails
+
+| `main.py` & `config.py`
+| Point d'entrée FastAPI : initialise PostgreSQL, lance `MQTTConsumerWorker` au démarrage et monte les routeurs de `api/` (avec documentation interactive native Swagger `/docs`).
+| `GET /health`, `/docs`
+
+| `api/auth.py`
+| Endpoints d'authentification administrateur (`R14`) par `username` / `password` et cookie JWT HttpOnly.
+| `POST /auth/login`, `/auth/logout`, `GET /auth/me`
+
+| `api/config.py`
+| Routes protégées Admin pour définir les zones (`spot_id` unique, `R1`), la source vidéo `.mp4` et les règles d'alerte (`R5`, `R11`).
+| `GET/PUT /api/spots`, `GET/PUT /api/settings`
+
+| `api/live.py` & `api/schemas.py`
+| Endpoints REST de consultation instantanée / historique et schémas Pydantic de validation.
+| `GET /api/status`, `GET /api/history` (`R7`)
+
+| `services/security.py`
+| Hachage sécurisé `bcrypt`, création/vérification de jetons JWT et dépendance `require_admin`.
+| Sécurité applicative (`R14`)
+
+| `services/mqtt_worker.py`
+| S'abonne à `parking/+/spots/+/state` avec reconnexion auto (`R12`), persiste chaque observation dans PostgreSQL (`R4`, `R6`) et appelle `AlertEngine`.
+| Worker thread MQTT -> DB
+
+| `services/alerts.py`
+| Évalue `threshold_pct`, `hold_seconds` et `reactivation_pct` (hystérésis `R5`, `R11`), bloque les alertes si état `unknown` et envoie l'e-mail via **Resend** (`ResendNotifier`).
+| API HTTPS `resend` + table `alert_events`
+
+| `db/session.py`, `db/models.py`, `db/repository.py`
+| Moteur SQLAlchemy, modèles ORM (`parkings`, `spots`, `observations`, `alert_rules`, `alert_events`, `admin_users`) et requêtes `ParkingRepository`.
+| SQLAlchemy -> PostgreSQL
+|===
+
+==== 4. `desktop_front_app/` — Client desktop externe (CustomTkinter)
+
+Lancé via `uv run start:app` sur la machine hôte, ce client réutilise directement les modules `vision_service` (`registry.load_predictor`, `FrameAnnotator`, `MQTTPublisher`, `spot_helpers`) sans dupliquer la logique d'inférence.
+
+[cols="2,4,2", options="header"]
+|===
+| Sous-package / Module | Rôle et responsabilités | Interfaces / Détails
+
+| `main.py` & `state.py`
+| Contrôleur `ParkingDesktopApp`, boucle de rendu `1x` sécurisée et état partagé thread-safe `AppState`.
+| Point d'entrée `start:app` (`pyproject.toml`)
+
+| `sections/` (`login_section.py`, `draw_section.py`, `live_section.py`)
+| Écran d'authentification Admin (`R14`), éditeur interactif `Draw Spots` (rectangles + import `mask.png`) et vue `Live Occupancy` annotée en temps réel.
+| Tkinter / CustomTkinter
+
+| `components/` (`navbar.py`, `model_controls.py`, `status_pills.py`)
+| Barre de navigation, contrôles de lecture (`Play`/`Pause`, vitesse `0.5x`–`2x`, `Auto-Restart`, bascule MQTT, badge lecture seule `Model: parking-yolo@champion`) et compteurs live.
+| Composants UI réutilisables
+
+| `services/` (`auth_client.py`, `spots_io.py`, `playback.py`, `inference.py`)
+| Client JWT `/auth/login`, persistance `spots.json` + `mask.png` + `PUT /api/spots`, lecteur `.mp4` temps réel et worker d'inférence chargeant uniquement `@champion` via `vision_service.registry.load_predictor`.
+| HTTP + MQTT (`1883`) + MLflow (`5001`)
 |===

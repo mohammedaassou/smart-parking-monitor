@@ -1,25 +1,21 @@
-from datetime import datetime, timedelta, timezone
 import uuid
+from datetime import datetime, timedelta, timezone
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from backend.alerts import AlertEngine
-from backend.auth import seed_default_admin
-from backend.config import get_settings
-import backend.db as db_module
-from backend.db import Base, get_db
-from backend.live_state import LiveStateStore
-import backend.live_state as live_state_module
+import backend.db.session as db_session
 import backend.main as main_module
-from backend.models import AlertEvent, Observation
-from backend.mqtt_worker import process_observation_payload
-from backend.repository import ParkingRepository
-import backend.routes_config as routes_config_module
-import backend.routes_live as routes_live_module
+from backend.config import get_settings
+from backend.db.models import AlertEvent, Observation
+from backend.db.repository import ParkingRepository
+from backend.db.session import Base, get_db
+from backend.services.alerts import AlertEngine
+from backend.services.mqtt_worker import process_observation_payload
+from backend.services.security import seed_default_admin
 
 
 class SpyNotifier:
@@ -32,7 +28,7 @@ class SpyNotifier:
 
 
 @pytest.fixture()
-def phase4_env(monkeypatch):
+def api_env(monkeypatch):
     monkeypatch.setenv("APP_SECRET_KEY", "test-secret-key-at-least-32-bytes-long!")
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
     monkeypatch.setenv("ADMIN_PASSWORD", "supersecret")
@@ -46,15 +42,10 @@ def phase4_env(monkeypatch):
     TestingSessionLocal = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
     Base.metadata.create_all(bind=test_engine)
 
-    fresh_store = LiveStateStore()
-    monkeypatch.setattr(db_module, "engine", test_engine)
-    monkeypatch.setattr(db_module, "SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    monkeypatch.setattr(db_session, "SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(main_module, "engine", test_engine)
     monkeypatch.setattr(main_module, "SessionLocal", TestingSessionLocal)
-    monkeypatch.setattr(live_state_module, "live_store", fresh_store)
-    monkeypatch.setattr(main_module, "live_store", fresh_store)
-    monkeypatch.setattr(routes_config_module, "live_store", fresh_store)
-    monkeypatch.setattr(routes_live_module, "live_store", fresh_store)
 
     # Prevent background MQTT socket connection during unit tests
     monkeypatch.setattr(main_module.MQTTConsumerWorker, "start", lambda self: None)
@@ -75,7 +66,7 @@ def phase4_env(monkeypatch):
         seed_default_admin(db)
 
     with TestClient(app) as client:
-        yield client, TestingSessionLocal, fresh_store
+        yield client, TestingSessionLocal
 
     get_settings.cache_clear()
 
@@ -90,16 +81,15 @@ def _configure_10_spots(client: TestClient) -> None:
     assert client.put("/api/spots", json={"spots": spots}).status_code == 200
 
 
-def test_frontend_index_served(phase4_env):
-    client, _, _ = phase4_env
-    resp = client.get("/")
-    assert resp.status_code == 200
-    assert "Smart Parking" in resp.text
-    assert "import-mask-btn" in resp.text
+def test_root_redirects_to_docs(api_env):
+    client, _ = api_env
+    resp = client.get("/", follow_redirects=False)
+    assert resp.status_code in (302, 307)
+    assert resp.headers["location"] == "/docs"
 
 
-def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
-    client, SessionLocal, store = phase4_env
+def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(api_env):
+    client, SessionLocal = api_env
     _configure_10_spots(client)
 
     # Reduce hold_seconds to 0 for immediate V1 threshold episode test
@@ -117,7 +107,7 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
     )
 
     spy = SpyNotifier()
-    engine = AlertEngine(store, notifier=spy)
+    engine = AlertEngine(notifier=spy)
     sid = str(uuid.uuid4())
     t0 = datetime(2026, 12, 12, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -133,7 +123,6 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
                 "observed_at": (t0 + timedelta(seconds=i)).isoformat(),
                 "session_id": sid,
             },
-            store,
             engine,
             session_factory=SessionLocal,
         )
@@ -144,7 +133,7 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
     assert status_resp["occupancy_pct"] == 80.0
     assert len(spy.calls) == 0
 
-    # Cross 80% -> 90%: triggers exactly 1 alert
+    # Cross 80% -> 90%: triggers exactly 1 Resend alert
     process_observation_payload(
         {
             "spot_id": "P-09",
@@ -154,7 +143,6 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
             "observed_at": (t0 + timedelta(seconds=20)).isoformat(),
             "session_id": sid,
         },
-        store,
         engine,
         session_factory=SessionLocal,
     )
@@ -171,19 +159,18 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
             "observed_at": (t0 + timedelta(seconds=22)).isoformat(),
             "session_id": sid,
         },
-        store,
         engine,
         session_factory=SessionLocal,
     )
     assert len(spy.calls) == 1
 
-    # Verify video_time_sec and processed_at stored separately (R6)
+    # Verify video_time_sec and processed_at stored separately (R6) and Resend event logged
     with SessionLocal() as db:
         obs = db.scalars(select(Observation)).all()
         assert len(obs) == 12
         assert obs[-1].video_time_sec == 16.0
         events = db.scalars(select(AlertEvent)).all()
-        assert [e.channel for e in events] == ["resend", "in_app"]
+        assert [e.channel for e in events] == ["resend"]
 
     # If a spot becomes unknown -> rate unavailable, never counted as vacant (R9)
     process_observation_payload(
@@ -193,7 +180,6 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
             "observed_at": (t0 + timedelta(seconds=30)).isoformat(),
             "session_id": sid,
         },
-        store,
         engine,
         session_factory=SessionLocal,
     )
@@ -204,16 +190,15 @@ def test_observation_persistence_status_and_alerts_r4_r5_r6_r9(phase4_env):
     assert st_unknown["vacant"] == 0
 
 
-def test_history_validation_and_query_r7(phase4_env):
-    client, SessionLocal, store = phase4_env
+def test_history_validation_and_query_r7(api_env):
+    client, SessionLocal = api_env
     _configure_10_spots(client)
 
     spy = SpyNotifier()
-    engine = AlertEngine(store, notifier=spy)
+    engine = AlertEngine(notifier=spy)
     t0 = datetime(2026, 12, 12, 10, 0, 0, tzinfo=timezone.utc)
     process_observation_payload(
         {"spot_id": "P-01", "state": "occupied", "observed_at": t0.isoformat()},
-        store,
         engine,
         session_factory=SessionLocal,
     )
@@ -233,10 +218,3 @@ def test_history_validation_and_query_r7(phase4_env):
     assert ok.status_code == 200
     assert ok.json()["count"] == 1
     assert ok.json()["items"][0]["spot_id"] == "P-01"
-
-
-def test_internal_frame_ingest(phase4_env):
-    client, _, store = phase4_env
-    resp = client.post("/api/internal/frame", content=b"\xff\xd8fake-jpeg")
-    assert resp.status_code == 204
-    assert store.get_frame() == b"\xff\xd8fake-jpeg"

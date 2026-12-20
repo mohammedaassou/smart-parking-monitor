@@ -1,9 +1,9 @@
 [[section-deployment-view]]
 == Vue de Déploiement
 
-Le système est déployé de manière reproductible (`R18`) via **Docker Compose** sur un hôte unique (macOS, Windows ou Linux), piloté par un pipeline **CI/CD self-hosted**.
+Le système est déployé localement de manière reproductible (`R18`) sur **macOS**, **Windows** ou **Linux** via **Docker Compose** pour les services applicatifs et **uv** (`pyproject.toml` / `uv.lock`) pour l'évaluation YOLO, l'app desktop CustomTkinter et les outils locaux (`models_training`, `desktop_front_app`, `spot_helpers.py`).
 
-.Vue de déploiement — Stack Docker Compose, MLflow et CI/CD Self-Hosted
+.Vue de déploiement — Stack Docker Compose, MLflow et exécution locale
 image::7_1_deployment.png[Vue de déploiement, width=100%]
 
 === Services Docker Compose
@@ -13,43 +13,36 @@ image::7_1_deployment.png[Vue de déploiement, width=100%]
 | Conteneur | Rôle et configuration | Ports / Volumes
 
 | `vision-service`
-| Exécute `StreamCapture`, `YOLODetector`, `ZoneIoUMatcher`, `StateStabilizer`, `FrameAnnotator` et `MQTTPublisher`. Charge au démarrage la version validée (`@champion`) depuis **MLflow**.
-| Réseau interne Docker ; volume vidéo (V1)
-
-| `stream-simulator` _(profil V2)_
-| Diffuse une vidéo de parking via **FFmpeg / MediaMTX** en flux **RTSP/HTTP** pour simuler une caméra fixe distante (`R8`) et tester les coupures/reprises (`R9`, `R12`).
-| `8554` (RTSP) / `8888` (HLS/HTTP)
+| Exécute `capture.py`, `registry.py` (`@champion`), `predictors.py` (`YOLOPredictor`), `annotator.py` (`.mp4` annoté optionnel) et `publisher.py`. Lit les `.mp4` montés dans `/data`.
+| Réseau interne Docker ; volume `./data:/data`
 
 | `mosquitto`
-| Broker **MQTT** léger assurant le découplage événementiel entre `vision-service` et `fastapi-web-ui`.
-| `1883` (réseau interne)
+| Broker **MQTT** assurant le découplage événementiel entre `vision-service` et `backend-api`.
+| `1883` (interne / hôte)
 
-| `fastapi-web-ui`
-| Sert l'API REST, l'authentification Admin (`username`/`password`), le flux vidéo annoté (**HTTP MJPEG**), les mises à jour temps réel (**SSE**), le worker MQTT et l'envoi d'e-mails **Resend**.
-| `8000` (derrière proxy HTTPS en V2)
+| `backend-api`
+| API **FastAPI** structurée (`api/`, `services/`, `db/`) sans interface HTML personnalisée : expose Swagger `/docs`, l'authentification Admin (`R14`), les routes REST, `MQTTConsumerWorker` et `ResendNotifier`.
+| `8000:8000`
 
 | `postgres`
-| Base **PostgreSQL** persistante (zones, règles d'alerte, utilisateurs Admin et historique).
-| `5432`, volume persistant `pg_data`
+| Base **PostgreSQL 16** persistante (`parkings`, `spots`, `observations`, `alert_rules`, `alert_events`, `admin_users`).
+| `5432:5432`, volume `pg_data`
 
 | `grafana`
-| Tableaux de bord analytiques historiques (courbes par période `R7`, moyennes horaires/journalières `R13`).
-| `3000`, volume `grafana_data`
+| **Grafana OSS** : unique interface de visualisation (compteurs live, état par place, historique et alertes) branchée en lecture seule sur PostgreSQL.
+| `3000:3000`, volume `grafana_data`
 
-| `mlflow-server`
-| Serveur **MLflow** (Tracking + Model Registry) stockant les métriques d'évaluation (`F1`, `Precision`, `Recall`, matrice de confusion) et les poids YOLO versionnés.
-| `5001:5000` (port hôte `5001`), volume `mlflow_data`
+| `mlflow`
+| Serveur **MLflow** Tracking & Registry démarré avec `--serve-artifacts --artifacts-destination /mlflow/artifacts` pour recevoir les poids `.pt` et matrices par HTTP (`mlflow-artifacts:/`).
+| `5001:5000`, volume `mlflow_data`
 |===
 
-=== Pipeline CI/CD Self-Hosted (macOS / Windows)
+=== Outils exécutés localement sur la machine hôte (`uv run`)
 
-Un **runner CI/CD self-hosted** (ex. GitHub Actions Runner installé sur le poste macOS ou Windows hôte) automatise la validation et le déploiement à chaque `git push` :
-
-1. **Tests & Qualité code :** exécution des tests unitaires/intégration Python (`pytest`) et vérification de l'état des contrats API/MQTT.
-2. **Validation du modèle (`R15`) :** exécution du script d'évaluation sur le jeu de test indépendant, journalisation des métriques dans **MLflow** et vérification de la porte qualité `F1-score ≥ 0,90` avant enregistrement de la version `@champion`.
-3. **Build & Déploiement Docker Compose (`R18`) :** construction des images Docker (`vision-service`, `fastapi-web-ui`) et mise à jour automatisée de la stack via `docker compose up -d --build`.
+* **`models_training` (`dataset.py`, `evaluate.py`) :** s'exécute directement via `uv run python -m models_training...` sur l'hôte pour préparer les manifestes de test, évaluer `YOLOPredictor` et pousser les runs/modèles `@champion` vers `http://localhost:5001`.
+* **`desktop_front_app/` & `vision_service.spot_helpers` :** application desktop externe CustomTkinter (`uv run --no-sync start:app` ou `uv run start:app`, écran login + sections `Draw Spots` & `Live Occupancy`, consommant uniquement `@champion` via `registry.py`) et utilitaire CLI headless (`uv run python -m vision_service.spot_helpers --load-mask ...`) exécutés localement sur la machine hôte. Lors de l'utilisation de `start:app`, seuls les 5 services Docker principaux (`docker compose up -d postgres mosquitto mlflow grafana backend-api`) doivent tourner afin que `vision-service` ne publie pas d'observations concurrentes sur MQTT ; le démarrage complet (`docker compose up -d`) reste dédié au mode headless sans interface desktop. Aucun code UI frontend n'est embarqué dans le conteneur `vision-service`.
 
 [NOTE]
 ====
-**Portabilité macOS / Windows :** l'usage de Docker Compose et d'un runner self-hosted permet d'exécuter exactement la même pile applicative sur macOS (Apple Silicon) et Windows (Docker Desktop / WSL2), avec gestion des secrets (`.env`) hors du dépôt Git.
+**Évolution future (V2) :** la documentation prévoit l'ajout optionnel ultérieur d'un profil `stream-simulator` (`MediaMTX` + `FFmpeg` ports `8554`/`8888`) et d'un workflow CI/CD `.github/workflows/ci-cd.yml` si le système est connecté à des caméras IP en direct.
 ====

@@ -1,0 +1,223 @@
+"""Main CustomTkinter desktop entrypoint wiring Draw Spots and Live Occupancy sections."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from tkinter import filedialog
+
+import customtkinter as ctk
+
+from desktop_front_app.components import Navbar
+from desktop_front_app.sections import DrawSection, LiveSection, LoginSection
+from desktop_front_app.services.auth_client import AuthSession
+from desktop_front_app.services.inference import LiveInferenceService
+from desktop_front_app.services.playback import VideoPlaybackService, parse_speed_label
+from desktop_front_app.services.spots_io import SpotsIOService
+from desktop_front_app.state import AppState, SectionName
+from vision_service.config import VisionSettings, get_vision_settings
+
+
+class ParkingDesktopApp:
+    """Coordinates CustomTkinter sections with 1x playback, spot persistence, and YOLO inference."""
+
+    def __init__(
+        self,
+        root: ctk.CTk,
+        cfg: VisionSettings,
+        video_path: Path,
+        speed: float = 1.0,
+    ) -> None:
+        """Build layout, services, and event callbacks without starting background threads yet."""
+        speed_label = f"{max(0.1, float(speed)):g}x"
+        self.root = root
+        self.cfg = cfg
+        self.state = AppState(video_path=video_path, speed_label=speed_label)
+        self.spots_io = SpotsIOService(cfg, self.state)
+        self.playback = VideoPlaybackService(self.state)
+        self.inference = LiveInferenceService(cfg, self.state)
+        self._closing = False
+        self._authenticated = False
+
+        self.root.title("Smart Parking — Desktop Monitor (CustomTkinter)")
+        self.root.geometry("1180x790")
+        self.root.configure(fg_color="#f1f5f9")
+
+        self.login_section = LoginSection(
+            self.root,
+            backend_url=cfg.backend_api_url,
+            on_login_success=self._handle_login_success,
+        )
+        self.login_section.pack(fill="both", expand=True, padx=12, pady=12)
+
+        self.workspace = ctk.CTkFrame(self.root, fg_color="transparent")
+
+        self.navbar = Navbar(
+            self.workspace,
+            active_section="live",
+            video_name=video_path.name,
+            on_section_change=self.switch_section,
+            on_open_video=self.pick_video,
+            on_logout=self.logout,
+        )
+        self.navbar.pack(fill="x", pady=(0, 8))
+
+        self.body = ctk.CTkFrame(self.workspace, fg_color="transparent")
+        self.body.pack(fill="both", expand=True)
+
+        self.draw_section = DrawSection(self.body, self.state, self.spots_io, on_pick_mask=self.pick_mask)
+        self.live_section = LiveSection(
+            self.body,
+            self.state,
+            on_toggle_play=self.toggle_play,
+            on_restart=self.restart_video,
+            on_speed_change=self.change_speed,
+            on_auto_restart_toggle=self.toggle_auto_restart,
+            on_mqtt_toggle=self.toggle_mqtt,
+        )
+        self.controls = self.live_section.controls
+        self.pills = self.live_section.pills
+        self.live_section.pack(fill="both", expand=True)
+
+        self.root.protocol("WM_DELETE_WINDOW", self.shutdown)
+
+    def _handle_login_success(self, session: AuthSession) -> None:
+        """Store admin JWT session, reveal the workspace, and start video + AI inference."""
+        with self.state.lock:
+            self.state.auth_token = session.access_token
+            self.state.logged_in_user = session.username
+            self.state.logged_in_role = session.role
+        self._authenticated = True
+        self.navbar.set_user(session.username)
+        self.login_section.pack_forget()
+        self.workspace.pack(fill="both", expand=True, padx=12, pady=12)
+        self.start()
+
+    def logout(self) -> None:
+        """Stop playback/inference, clear JWT session, and lock the app back on LoginSection."""
+        self._authenticated = False
+        self.inference.stop()
+        self.playback.close()
+        with self.state.lock:
+            self.state.auth_token = None
+            self.state.logged_in_user = None
+            self.state.logged_in_role = None
+        self.navbar.set_user(None)
+        self.workspace.pack_forget()
+        self.login_section.clear_sensitive_fields()
+        self.login_section.pack(fill="both", expand=True, padx=12, pady=12)
+
+    def start(self) -> None:
+        """Open video, connect MQTT/YOLO inference, and schedule the main-thread 1x playback timer."""
+        self.open_video(self.state.video_path)
+        self.inference.connect_mqtt()
+        self.inference.load_champion_async()
+        self.inference.start()
+        self._schedule_tick()
+
+    def switch_section(self, section: SectionName) -> None:
+        """Toggle between Draw Spots and Live Occupancy cleanly without restarting inference."""
+        self.state.active_section = section
+        self.navbar.set_section(section)
+        if section == "draw":
+            self.live_section.pack_forget()
+            self.draw_section.pack(fill="both", expand=True)
+            self.draw_section.load_video_frame()
+        else:
+            self.draw_section.pack_forget()
+            self.live_section.pack(fill="both", expand=True)
+            self.playback.reset_clock(self.state.video_time_sec)
+
+    def open_video(self, video_path: Path) -> None:
+        """Open a video file and align both Draw and Live sections with its saved spots."""
+        self.spots_io.load_for_video(video_path)
+        self.playback.open_video(video_path)
+        self.navbar.set_video_name(video_path.name)
+        if self.state.active_section == "draw":
+            self.draw_section.load_video_frame()
+
+    def pick_video(self) -> None:
+        """Open native OS file dialog so users can switch MP4 videos cleanly at runtime."""
+        selected = filedialog.askopenfilename(
+            title="Select Parking Video",
+            initialdir=str(self.state.video_path.parent),
+            filetypes=[("MP4 Videos", "*.mp4"), ("All files", "*.*")],
+        )
+        if selected:
+            self.open_video(Path(selected))
+
+    def pick_mask(self) -> None:
+        """Import a binary PNG spot mask so pre-made masks sync to disk and PostgreSQL in one click."""
+        selected = filedialog.askopenfilename(
+            title="Select Binary Mask PNG",
+            initialdir=str(self.state.video_path.parent),
+            filetypes=[("Images", "*.png *.jpg *.jpeg")],
+        )
+        if selected:
+            imported, synced = self.spots_io.import_mask(Path(selected), auto_push=True)
+            self.draw_section.refresh_canvas(f"Imported {len(imported)} spot(s) (DB synced={synced})")
+
+    def toggle_play(self) -> None:
+        """Pause or resume 1x playback while keeping the Play/Pause button synchronized."""
+        new_playing = not self.state.playing
+        self.playback.set_playing(new_playing)
+        self.controls.set_playing(new_playing)
+
+    def restart_video(self) -> None:
+        """Jump video back to t=0s so demos can be replayed cleanly after model switches."""
+        self.playback.restart()
+
+    def change_speed(self, speed_label: str) -> None:
+        """Update playback multiplier immediately without causing a timestamp jump."""
+        self.playback.set_speed(speed_label)
+
+    def toggle_auto_restart(self, enabled: bool) -> None:
+        """Enable or disable automatic looping when playback reaches the end of the video."""
+        with self.state.lock:
+            self.state.auto_restart = enabled
+
+    def toggle_mqtt(self, enabled: bool) -> None:
+        """Enable or mute MQTT publishing so users can test models without polluting Grafana."""
+        with self.state.lock:
+            self.state.mqtt_enabled = enabled
+
+    def _schedule_tick(self) -> None:
+        """Drive smooth main-thread UI frame updates while authenticated until shutdown or logout."""
+        if self._closing or not self._authenticated:
+            return
+        if self.state.active_section == "live":
+            wait_sec = self.live_section.render_next_frame(self.playback)
+        else:
+            wait_sec = 0.05
+        delay_ms = max(1, min(50, int(wait_sec * 1000)))
+        self.root.after(delay_ms, self._schedule_tick)
+
+    def shutdown(self) -> None:
+        """Release camera handle, inference thread, MQTT client, and window cleanly on exit."""
+        self._closing = True
+        self.inference.stop()
+        self.playback.close()
+        self.root.destroy()
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse CLI options so users can launch directly onto any test MP4 and speed."""
+    parser = argparse.ArgumentParser(description="Smart Parking Desktop Monitor (CustomTkinter)")
+    parser.add_argument("--video", default="data/videos/sample.mp4", help="Initial MP4 video path")
+    parser.add_argument("--speed", type=parse_speed_label, default=1.0, help="Playback speed (e.g. 1x, 2x)")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Bootstrap CustomTkinter theme, controller, and native desktop event loop."""
+    args = parse_args(argv)
+    ctk.set_appearance_mode("light")
+    ctk.set_default_color_theme("blue")
+
+    root = ctk.CTk()
+    ParkingDesktopApp(root=root, cfg=get_vision_settings(), video_path=Path(args.video), speed=args.speed)
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

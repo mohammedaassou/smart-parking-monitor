@@ -38,7 +38,8 @@ services:
       --host 0.0.0.0
       --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db
-      --default-artifact-root /mlflow/artifacts
+      --serve-artifacts
+      --artifacts-destination /mlflow/artifacts
     ports:
       - "5001:5000"
     volumes:
@@ -63,7 +64,7 @@ services:
       - grafana_data:/var/lib/grafana
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
 
-  fastapi-web-ui:
+  backend-api:
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -96,7 +97,7 @@ services:
     container_name: smart_parking_vision
     restart: unless-stopped
     depends_on:
-      fastapi-web-ui:
+      backend-api:
         condition: service_started
       mosquitto:
         condition: service_started
@@ -105,14 +106,15 @@ services:
     environment:
       VIDEO_SOURCE_TYPE: ${VIDEO_SOURCE_TYPE:-mp4}
       VIDEO_SOURCE_URI: ${VIDEO_SOURCE_URI:-/data/videos/sample.mp4}
-      BACKEND_API_URL: http://fastapi-web-ui:8000
+      SAVE_ANNOTATED_VIDEO: ${SAVE_ANNOTATED_VIDEO:-false}
+      BACKEND_API_URL: http://backend-api:8000
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MLFLOW_MODEL_NAME: ${MLFLOW_MODEL_NAME:-parking-yolo}
       MLFLOW_MODEL_ALIAS: ${MLFLOW_MODEL_ALIAS:-champion}
     volumes:
-      - ./data:/data:ro
+      - ./data:/data
 
 volumes:
   pg_data:

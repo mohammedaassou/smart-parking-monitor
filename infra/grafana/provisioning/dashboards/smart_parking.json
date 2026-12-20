@@ -1,15 +1,100 @@
 {
-  "title": "Smart Parking — Occupancy History",
+  "title": "Smart Parking — Live & History",
   "uid": "smart-parking-history",
   "schemaVersion": 39,
-  "version": 1,
-  "refresh": "10s",
+  "version": 2,
+  "refresh": "5s",
   "panels": [
     {
       "id": 1,
+      "type": "gauge",
+      "title": "Live Occupancy (%)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT CASE WHEN COUNT(*) > 0 AND COUNT(*) FILTER (WHERE COALESCE(o.state, 'unknown') = 'unknown') = 0 THEN ROUND((100.0 * COUNT(*) FILTER (WHERE o.state = 'occupied') / COUNT(*))::numeric, 1) ELSE NULL END AS \"Occupancy %\" FROM spots s LEFT JOIN LATERAL (SELECT state FROM observations WHERE spot_pk = s.id ORDER BY observed_at DESC, id DESC LIMIT 1) o ON true WHERE s.is_active;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "N/A",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 70 },
+              { "color": "red", "value": 90 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Occupied Spots",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) FILTER (WHERE o.state = 'occupied') AS \"Occupied\" FROM spots s LEFT JOIN LATERAL (SELECT state FROM observations WHERE spot_pk = s.id ORDER BY observed_at DESC, id DESC LIMIT 1) o ON true WHERE s.is_active;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "fixed", "fixedColor": "red" } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Vacant Spots",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) FILTER (WHERE o.state = 'vacant') AS \"Vacant\" FROM spots s LEFT JOIN LATERAL (SELECT state FROM observations WHERE spot_pk = s.id ORDER BY observed_at DESC, id DESC LIMIT 1) o ON true WHERE s.is_active;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active Spots",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Total Spots\" FROM spots WHERE is_active;"
+        }
+      ]
+    },
+    {
+      "id": 5,
       "type": "timeseries",
       "title": "Occupancy Rate (%) Over Selected Period",
-      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
       "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
       "targets": [
         {
@@ -23,6 +108,36 @@
         "defaults": { "unit": "percent", "min": 0, "max": 100 },
         "overrides": []
       }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Live Per-Spot Status",
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 14 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT s.spot_id AS \"Spot\", COALESCE(o.state, 'unknown') AS \"State\", ROUND(o.confidence::numeric, 2) AS \"Confidence\", o.video_time_sec AS \"Video Time (s)\", o.observed_at AS \"Updated At\" FROM spots s LEFT JOIN LATERAL (SELECT state, confidence, video_time_sec, observed_at FROM observations WHERE spot_pk = s.id ORDER BY observed_at DESC, id DESC LIMIT 1) o ON true WHERE s.is_active ORDER BY s.spot_id;"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Triggered Email Alerts (Resend Log)",
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 14 },
+      "datasource": { "type": "postgres", "uid": "smart-parking-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT triggered_at AS \"Triggered At\", ROUND(occupancy_pct::numeric, 1) AS \"Occupancy %\", channel AS \"Channel\", status AS \"Status\" FROM alert_events ORDER BY triggered_at DESC LIMIT 20;"
+        }
+      ]
     }
   ]
 }

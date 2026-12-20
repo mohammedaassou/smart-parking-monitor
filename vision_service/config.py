@@ -19,7 +19,13 @@ class VisionSettings(BaseSettings):
     overlap_mode: Literal["iou", "spot_cover"] = "iou"
     frame_step: int = 15
 
+    save_annotated_video: bool = False
+    annotated_video_path: str = "/data/videos/output_annotated.mp4"
+
     backend_api_url: str = "http://localhost:8000"
+    admin_username: str = "admin"
+    admin_password: str = "change_me_admin_pass"
+
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
     mqtt_topic_prefix: str = "parking"
@@ -29,6 +35,7 @@ class VisionSettings(BaseSettings):
     mlflow_model_alias: str = "champion"
 
 
+# Read the environment and .env once, then reuse those settings.
 @lru_cache
 def get_vision_settings() -> VisionSettings:
     return VisionSettings()

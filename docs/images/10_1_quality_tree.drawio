@@ -19,7 +19,7 @@
         <mxCell id="e_l1" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_acc" target="l1">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l2" value="Suivi MLflow &amp; matrice de confusion sans fuite" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l2" value="Benchmark YOLO vs CNN &amp; MLflow sans fuite (TC4)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="58" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l2" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_acc" target="l2">
@@ -31,13 +31,13 @@
         <mxCell id="e_q_lat" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=2.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_root" target="q_lat">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l3" value="Affichage ≤ 3 s en V1 / ≤ 5 s en V2 (95 %)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l3" value="Persistance DB &amp; alerte ≤ 3 s (95 %) ; Grafana 5 s" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="120" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l3" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_lat" target="l3">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l4" value="Flux HTTP MJPEG + SSE sans WebSocket redondant" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l4" value="MQTT unique + Grafana (sans UI HTML/MJPEG/SSE)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="153" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l4" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_lat" target="l4">
@@ -73,7 +73,7 @@
         <mxCell id="e_q_sec" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=2.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_root" target="q_sec">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l8" value="Auth Admin username/password + HTTPS/TLS" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l8" value="Auth Admin username/password + Swagger /docs" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="345" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l8" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_sec" target="l8">
@@ -91,7 +91,7 @@
         <mxCell id="e_l9" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_rep" target="l9">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l10" value="Pipeline CI/CD Self-Hosted (macOS / Windows)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l10" value="Gestion unifiée uv (pyproject.toml) + tests pytest" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="441" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l10" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_rep" target="l10">

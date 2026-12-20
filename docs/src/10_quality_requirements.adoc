@@ -1,7 +1,7 @@
 [[section-quality-requirements]]
 == Exigences de Qualité
 
-Cette section décline les exigences de qualité (`R15`–`R18`) et de fiabilité/sécurité (`R9`–`R14`) en arbre de qualité et en scénarios de test vérifiables pour l'acceptation (`OC3`).
+Cette section décline les exigences de qualité (`R15`–`R18`) et de sécurité/fiabilité en arbre de qualité et scénarios de test vérifiables (`OC3`).
 
 === Arbre de qualité
 
@@ -15,37 +15,32 @@ image::10_1_quality_tree.png[Arbre de qualité, width=100%]
 | Réf. | Attribut qualité | Scénario de test | Critère de validation attendu
 
 | `R15`
-| **Précision du modèle**
-| Exécuter le pipeline `YOLO + IoU` sur le jeu de test indépendant (séparé par séquences/journées de l'entraînement) et logger dans **MLflow**.
-| **F1-score ≥ 0,90** sur la classe `occupied` ; rapport complet avec Precision, Recall et matrice de confusion archivé dans MLflow.
+| **Précision & Évaluation DL**
+| Préparer un manifeste annoté vérifié (`models_training/dataset.py`) et évaluer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt` + `IoU` via `models_training/evaluate.py`, `TC4`) dans **MLflow**.
+| **F1-score ≥ 0,90** sur `occupied` pour le modèle promu `@champion`, avec `Precision`, `Recall` et `confusion_matrix.png` archivés dans MLflow.
 
 | `R16`
-| **Réactivité V1 & V2**
-| Mesurer l'écart entre l'horodatage d'observation (`vision-service`) / visibilité flux et l'affichage effectif dans l'UI (`HTTP MJPEG` + `SSE`).
-| **≤ 3 s** en V1 et **≤ 5 s** en V2 pour au moins **95 %** des transitions testées.
-
-| `R9`, `R10`
-| **Stabilité & Perte de flux**
-| (1) Introduire un faux positif sur 1 trame isolée ; (2) couper le `stream-simulator` RTSP pendant `15 s`.
-| (1) État inchangé avant 3 trames concordantes (`R10`) ; (2) après `10 s`, places marquées `unknown`, taux global indisponible, alertes Resend suspendues (`R9`).
+| **Réactivité de traitement**
+| Publier des observations extraites d'une séquence `.mp4` sur MQTT et mesurer la persistance en base PostgreSQL et l'évaluation d'alerte.
+| Enregistrement et évaluation d'alerte en **≤ 3 s** (95 % des cas) et visibilité dans **Grafana** au rafraîchissement (`5 s`).
 
 | `R11`
 | **Anti-spam d'alerte**
-| Faire passer l'occupation de `80 %` à `90 %`, maintenir `15 s`, monter à `100 %`, puis descendre à `85 %` puis `75 %`.
-| **1 seul e-mail Resend** + notification in-app après `10 s` à `≥ 90 %` ; aucune répétition à `100 %` ou `85 %` ; réarmement effectif uniquement sous `80 %`.
+| Faire passer l'occupation de `80 %` à `90 %`, maintenir `hold_seconds`, monter à `100 %`, puis descendre à `85 %` puis `< 80 %`.
+| **1 seul e-mail Resend** émis et journalisé dans `alert_events` ; aucune répétition avant passage sous `reactivation_pct`.
 
 | `R12`, `R17`
-| **Continuité & Reprise**
-| (1) Couper le flux ou `mosquitto` pendant `30 s` puis relancer ; (2) laisser la stack Docker Compose tourner `2 heures` en continu.
-| (1) Reprise automatique et affichage courant rétabli en **≤ 10 s** (`R12`) ; (2) **0 arrêt inattendu** sur `2 heures` (`R17`).
+| **Continuité & Reconnexion MQTT**
+| Redémarrer `mosquitto` pendant `15 s` durant une analyse `.mp4` puis vérifier la reprise des écritures PostgreSQL.
+| Reconnexion automatique `MQTTPublisher` / `MQTTConsumerWorker` sans crash ni fuite mémoire.
 
 | `R14`
 | **Sécurité des accès**
-| Tenter `PUT /api/spots` ou `PUT /api/settings` sans session Admin, puis se connecter avec `username`/`password` via HTTPS/TLS.
-| Accès anonyme refusé (`HTTP 401/403`) ; modification autorisée uniquement après authentification valide.
+| Appeler `PUT /api/spots` ou `PUT /api/settings` sans session Admin, puis après authentification sur `POST /auth/login`.
+| Accès anonyme refusé (`HTTP 401/403`) ; modification autorisée uniquement avec un cookie JWT valide.
 
 | `R18`
-| **Reproductibilité & CI/CD**
-| Déclencher le runner CI/CD self-hosted (macOS ou Windows) sur un environnement propre et exécuter `docker compose up -d`.
-| Tests passés, modèle vérifié dans MLflow et stack opérationnelle sans étape manuelle non documentée.
+| **Reproductibilité**
+| Installer les dépendances dans un environnement propre avec `uv sync`, lancer `uv run pytest` et démarrer `docker compose up -d`.
+| Tous les tests `pytest` passent (`100 %`) et tous les conteneurs (`postgres`, `mosquitto`, `mlflow`, `grafana`, `backend-api`, `vision-service`) démarrent sans étape manuelle cachée.
 |===

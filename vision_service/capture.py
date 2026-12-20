@@ -20,12 +20,14 @@ class FramePacket:
 class StreamCapture:
     """Reads frames from recorded MP4 (V1) or live RTSP/HTTP stream (V2)."""
 
+    # Store the source and clamp the interval to at least one frame.
     def __init__(self, source_uri: str, source_type: str = "mp4", frame_step: int = 15) -> None:
         self.source_uri = source_uri
         self.source_type = source_type
         self.frame_step = max(1, frame_step)
         self.last_frame_at: float | None = None
 
+    # Yield every Nth frame with its video position and the UTC time it was read.
     def iter_frames(self, loop_mp4: bool = False) -> Iterator[FramePacket]:
         cap = cv2.VideoCapture(self.source_uri)
         if not cap.isOpened():

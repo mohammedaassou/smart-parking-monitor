@@ -1,123 +1,109 @@
 <mxfile host="Electron">
   <diagram name="cmp Level 2 — Modules internes" id="lvl2">
-    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1120" pageHeight="680" math="0" shadow="0">
+    <mxGraphModel dx="1240" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1240" pageHeight="680" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="frame" value="cmp Level 2 — Décomposition interne (Vision &amp; Backend)" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;recursiveResize=0;container=1;collapsible=0;width=360;height=26;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="1" vertex="1">
-          <mxGeometry as="geometry" x="10" y="10" width="1100" height="660" />
+        <mxCell id="frame" value="cmp Level 2 — Structure exacte du code (ml_pipeline, vision_service, backend)" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;recursiveResize=0;container=1;collapsible=0;width=470;height=26;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="1" vertex="1">
+          <mxGeometry as="geometry" x="10" y="10" width="1220" height="660" />
         </mxCell>
-        <mxCell id="wb_vis" value="vision-service (Whitebox)" style="shape=component;align=center;verticalAlign=top;spacingTop=10;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#F8FAFC;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="30" y="55" width="470" height="575" />
+        <mxCell id="wb_ml" value="ml_pipeline/ (Offline DL)" style="shape=component;align=center;verticalAlign=top;spacingTop=10;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#FFFBEB;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="25" y="55" width="275" height="575" />
         </mxCell>
-        <mxCell id="v_cap" value="StreamCapture&#10;(MP4 / RTSP + Watchdog 10s)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
-          <mxGeometry as="geometry" x="30" y="65" width="200" height="74" />
+        <mxCell id="m_ds" value="dataset.py&#10;(Multi-vidéos split par vidéo)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_ml" vertex="1">
+          <mxGeometry as="geometry" x="25" y="65" width="225" height="82" />
         </mxCell>
-        <mxCell id="v_yolo" value="YOLODetector&#10;(Inférence véhicules COCO)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
-          <mxGeometry as="geometry" x="255" y="65" width="185" height="74" />
+        <mxCell id="m_cnn" value="cnn_models.py&#10;(SimpleCNN, MobileNetV3, ResNet18)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_ml" vertex="1">
+          <mxGeometry as="geometry" x="25" y="195" width="225" height="82" />
         </mxCell>
-        <mxCell id="v_iou" value="ZoneIoUMatcher&#10;(Chevauchement polygones)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
-          <mxGeometry as="geometry" x="255" y="190" width="185" height="74" />
+        <mxCell id="m_tr" value="train.py&#10;(Entraînement + courbes MLflow)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_ml" vertex="1">
+          <mxGeometry as="geometry" x="25" y="325" width="225" height="82" />
         </mxCell>
-        <mxCell id="v_stab" value="StateStabilizer&#10;(Confirmation N frames + unknown)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
-          <mxGeometry as="geometry" x="30" y="315" width="230" height="80" />
+        <mxCell id="m_ev" value="evaluate.py&#10;(Test SpotPredictor + F1 &gt;= 0.90)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_ml" vertex="1">
+          <mxGeometry as="geometry" x="25" y="455" width="225" height="82" />
         </mxCell>
-        <mxCell id="v_ann" value="FrameAnnotator&#10;(Rectangles Vert/Rouge/Gris)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
-          <mxGeometry as="geometry" x="280" y="315" width="165" height="80" />
-        </mxCell>
-        <mxCell id="v_pub" value="MQTTPublisher&#10;(Observation JSON + Reconnexion)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
-          <mxGeometry as="geometry" x="30" y="455" width="230" height="76" />
-        </mxCell>
-        <mxCell id="ev1" value="frame" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="wb_vis" edge="1" source="v_cap" target="v_yolo">
+        <mxCell id="em1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_ml" edge="1" source="m_ds" target="m_cnn">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="ev2" value="boxes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_vis" edge="1" source="v_yolo" target="v_iou">
+        <mxCell id="em2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_ml" edge="1" source="m_cnn" target="m_tr">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="ev3" value="raw state" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" parent="wb_vis" edge="1" source="v_iou" target="v_stab">
+        <mxCell id="em3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_ml" edge="1" source="m_tr" target="m_ev">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="wb_vis" value="vision_service/ (Online Runtime)" style="shape=component;align=center;verticalAlign=top;spacingTop=10;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#EFF6FF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="325" y="55" width="420" height="575" />
+        </mxCell>
+        <mxCell id="v_cap" value="capture.py&#10;(Lecture .mp4)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
+          <mxGeometry as="geometry" x="25" y="65" width="175" height="76" />
+        </mxCell>
+        <mxCell id="v_reg" value="registry.py&#10;(Charge @champion MLflow)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
+          <mxGeometry as="geometry" x="220" y="65" width="175" height="76" />
+        </mxCell>
+        <mxCell id="v_pred" value="predictors.py (SpotPredictor)&#10;(YOLOPredictor + CNNPredictor)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
+          <mxGeometry as="geometry" x="25" y="195" width="370" height="82" />
+        </mxCell>
+        <mxCell id="v_drw" value="draw_spots.py&#10;(1 masque / caméra)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
+          <mxGeometry as="geometry" x="25" y="330" width="175" height="78" />
+        </mxCell>
+        <mxCell id="v_ann" value="annotator.py&#10;(Export .mp4 Vert/Rouge)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
+          <mxGeometry as="geometry" x="220" y="330" width="175" height="78" />
+        </mxCell>
+        <mxCell id="v_pub" value="publisher.py&#10;(MQTT JSON + Reconnexion)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_vis" vertex="1">
+          <mxGeometry as="geometry" x="115" y="455" width="210" height="82" />
+        </mxCell>
+        <mxCell id="ev1" value="frame" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;fontSize=9;fontStyle=2;labelBackgroundColor=#EFF6FF;exitX=0.5;exitY=1;entryX=0.25;entryY=0;" parent="wb_vis" edge="1" source="v_cap" target="v_pred">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ev2" value="modèle" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;fontSize=9;fontStyle=2;labelBackgroundColor=#EFF6FF;exitX=0.5;exitY=1;entryX=0.75;entryY=0;" parent="wb_vis" edge="1" source="v_reg" target="v_pred">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ev3" value="états" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;fontSize=9;fontStyle=2;labelBackgroundColor=#EFF6FF;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" parent="wb_vis" edge="1" source="v_pred" target="v_ann">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ev4" value="publish" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;fontSize=9;fontStyle=2;labelBackgroundColor=#EFF6FF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_vis" edge="1" source="v_pred" target="v_pub">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="wb_api" value="backend/ (3 Couches FastAPI — sans HTML)" style="shape=component;align=center;verticalAlign=top;spacingTop=10;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#ECFDF5;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
+          <mxGeometry as="geometry" x="770" y="55" width="425" height="575" />
+        </mxCell>
+        <mxCell id="b_grp_api" value="api/ (REST + Swagger /docs)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
+          <mxGeometry as="geometry" x="25" y="55" width="375" height="120" />
+        </mxCell>
+        <mxCell id="a_routes" value="auth.py (/auth/*) | config.py (/spots, /settings)&#10;live.py (/status, /history) | schemas.py" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=10.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="b_grp_api" vertex="1">
+          <mxGeometry as="geometry" x="15" y="40" width="345" height="65" />
+        </mxCell>
+        <mxCell id="b_grp_svc" value="services/ (Logique &amp; Workers)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
+          <mxGeometry as="geometry" x="25" y="215" width="375" height="150" />
+        </mxCell>
+        <mxCell id="a_svcs" value="security.py (bcrypt + JWT)&#10;mqtt_worker.py (Abonnement QoS 1 + Reconnexion)&#10;alerts.py (AlertEngine hystérésis + ResendNotifier)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=10.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="b_grp_svc" vertex="1">
+          <mxGeometry as="geometry" x="12" y="42" width="350" height="90" />
+        </mxCell>
+        <mxCell id="b_grp_db" value="db/ (PostgreSQL / SQLAlchemy)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
+          <mxGeometry as="geometry" x="25" y="410" width="375" height="125" />
+        </mxCell>
+        <mxCell id="a_db" value="session.py (Engine &amp; get_db)&#10;models.py (Parkings, Spots, Obs, AlertRules/Events)&#10;repository.py (ParkingRepository)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=10.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="b_grp_db" vertex="1">
+          <mxGeometry as="geometry" x="12" y="40" width="350" height="75" />
+        </mxCell>
+        <mxCell id="eb1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_api" edge="1" source="b_grp_api" target="b_grp_svc">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="eb2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_api" edge="1" source="b_grp_svc" target="b_grp_db">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ec_ml" value="partage SpotPredictor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;fontSize=9;fontStyle=2;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="frame" edge="1" source="m_ev" target="v_pred">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
-              <mxPoint x="145" y="227" />
+              <mxPoint x="312" y="551" />
+              <mxPoint x="312" y="291" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ev4" value="timeout &gt;10s" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.35;exitY=1;entryX=0.25;entryY=0;" parent="wb_vis" edge="1" source="v_cap" target="v_stab">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="ev5" value="états" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="wb_vis" edge="1" source="v_stab" target="v_ann">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="ev6" value="publish" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_vis" edge="1" source="v_stab" target="v_pub">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="wb_api" value="fastapi-web-ui (Whitebox)" style="shape=component;align=center;verticalAlign=top;spacingTop=10;whiteSpace=wrap;html=1;jettyWidth=16;jettyHeight=10;fillColor=#F8FAFC;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
-          <mxGeometry as="geometry" x="535" y="55" width="535" height="575" />
-        </mxCell>
-        <mxCell id="a_auth" value="AuthRouter &amp; Security&#10;(Login User/Pass + Hash + Session)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="30" y="65" width="225" height="76" />
-        </mxCell>
-        <mxCell id="a_cfg" value="ConfigController&#10;(Zones spot_id + Seuils + Source)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="285" y="65" width="220" height="76" />
-        </mxCell>
-        <mxCell id="a_sub" value="MQTTConsumerWorker&#10;(Abonnement + Reconnexion auto)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="30" y="195" width="225" height="76" />
-        </mxCell>
-        <mxCell id="a_live" value="LiveStreamRouter&#10;(MJPEG + SSE + Vue publique)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="285" y="195" width="220" height="76" />
-        </mxCell>
-        <mxCell id="a_repo" value="ParkingRepository&#10;(SQLAlchemy / PostgreSQL)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="30" y="330" width="225" height="80" />
-        </mxCell>
-        <mxCell id="a_alrt" value="AlertEngine&#10;(Seuil, maintien, hystérésis)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="285" y="330" width="220" height="80" />
-        </mxCell>
-        <mxCell id="a_res" value="ResendNotifier &amp; InAppFeed&#10;(E-mail Resend + Bannière UI)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="wb_api" vertex="1">
-          <mxGeometry as="geometry" x="285" y="460" width="220" height="76" />
-        </mxCell>
-        <mxCell id="ea1" value="protège" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="wb_api" edge="1" source="a_auth" target="a_cfg">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="ea2" value="persiste config" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.8;exitY=1;entryX=0.85;entryY=0;" parent="wb_api" edge="1" source="a_cfg" target="a_repo">
+        <mxCell id="ec_mqtt" value="MQTT (JSON)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;fontSize=9;fontStyle=2;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="frame" edge="1" source="v_pub" target="b_grp_svc">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
-              <mxPoint x="461" y="165" />
-              <mxPoint x="270" y="165" />
-              <mxPoint x="270" y="300" />
-              <mxPoint x="221" y="300" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ea3" value="insert obs." style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_api" edge="1" source="a_sub" target="a_repo">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="ea4" value="évalue taux" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.7;entryX=0.3;entryY=0;" parent="wb_api" edge="1" source="a_sub" target="a_alrt">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="270" y="248" />
-              <mxPoint x="270" y="305" />
-              <mxPoint x="351" y="305" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ea5" value="push compteurs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.35;entryX=0;entryY=0.35;" parent="wb_api" edge="1" source="a_sub" target="a_live">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="ea6" value="déclenche" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="wb_api" edge="1" source="a_alrt" target="a_res">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="ec1" value="MQTT (JSON)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="frame" edge="1" source="v_pub" target="a_sub">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="518" y="548" />
-              <mxPoint x="518" y="288" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ec2" value="HTTP MJPEG" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=9;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" parent="frame" edge="1" source="v_ann" target="a_live">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="508" y="410" />
-              <mxPoint x="508" y="307" />
+              <mxPoint x="758" y="551" />
+              <mxPoint x="758" y="345" />
             </Array>
           </mxGeometry>
         </mxCell>

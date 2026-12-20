@@ -4,12 +4,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import backend.db as db_module
+import backend.db.session as db_session
 import backend.main as main_module
-from backend.auth import seed_default_admin
 from backend.config import get_settings
-from backend.db import Base, get_db
-from backend.repository import ParkingRepository
+from backend.db.repository import ParkingRepository
+from backend.db.session import Base, get_db
+from backend.services.security import seed_default_admin
 
 
 @pytest.fixture()
@@ -27,10 +27,12 @@ def client(monkeypatch):
     TestingSessionLocal = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
     Base.metadata.create_all(bind=test_engine)
 
-    monkeypatch.setattr(db_module, "engine", test_engine)
-    monkeypatch.setattr(db_module, "SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    monkeypatch.setattr(db_session, "SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(main_module, "engine", test_engine)
     monkeypatch.setattr(main_module, "SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr(main_module.MQTTConsumerWorker, "start", lambda self: None)
+    monkeypatch.setattr(main_module.MQTTConsumerWorker, "stop", lambda self: None)
 
     def override_get_db():
         db = TestingSessionLocal()

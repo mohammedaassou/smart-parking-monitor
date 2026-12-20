@@ -1,11 +1,11 @@
 [[section-crosscutting-concepts]]
 == Concepts Transverses
 
-Cette section rassemble les règles métier, modèles de données et principes techniques partagés par plusieurs blocs de l'application.
+Cette section rassemble le modèle de données, le cycle de vie Deep Learning/MLOps, la gestion des masques/stockage et les règles transverses.
 
 === Modèle de données relationnel (PostgreSQL)
 
-Les données persistantes sont centralisées dans **PostgreSQL** selon le schéma Entité-Relation ci-dessous :
+Les données persistantes sont centralisées dans **PostgreSQL** (`infra/postgres/init.sql`) selon le schéma Entité-Relation ci-dessous :
 
 .Schéma Entité-Relation PostgreSQL
 image::8_1_er_diagram.png[Schéma PostgreSQL, width=100%]
@@ -15,37 +15,35 @@ image::8_1_er_diagram.png[Schéma PostgreSQL, width=100%]
 | Table | Rôle et règles d'intégrité
 
 | `parkings`
-| Identifie le parking surveillé ainsi que le type (`mp4` V1 ou `rtsp`/`http` V2) et l'URI de la source vidéo.
+| Identifie le parking surveillé ainsi que le type (`mp4`) et l'URI de la source vidéo.
 
 | `spots`
-| Stocke les zones manuelles (`polygon_json`) avec contrainte d'unicité `UK_parking_spot(parking_id, spot_id)` garantissant le refus des doublons (`R1`).
+| Stocke les zones (`polygon_json`) issues d'un masque caméra avec contrainte d'unicité `UK_parking_spot(parking_id, spot_id)` (`R1`).
 
 | `observations`
-| Historise les états (`occupied`, `vacant`, `unknown`) avec `session_id`, `video_time_sec` (position dans la vidéo) et `processed_at` (horodatage réel de traitement) afin de ne jamais confondre relecture et capture temps réel (`R6`).
+| Historise chaque état (`occupied`, `vacant`, `unknown`) avec `session_id`, `video_time_sec` (position dans la vidéo `.mp4`) et `processed_at` (horodatage réel de traitement) afin de distinguer une relecture d'une nouvelle analyse (`R6`).
 
 | `alert_rules`
-| Paramètre par parking le seuil (`threshold_pct`), la durée de maintien (`hold_seconds`), le seuil de réactivation (`reactivation_pct`), l'e-mail destinataire et l'état `is_armed`.
+| Paramètre par parking `threshold_pct`, `hold_seconds`, `reactivation_pct`, `recipient_email` et `is_armed`.
 
 | `alert_events`
-| Trace chaque alerte déclenchée (canal `resend` ou `in_app`, taux constaté, statut d'envoi).
+| Journalise chaque alerte déclenchée (`channel = 'resend'`, taux constaté, statut, horodatage), affichable directement dans **Grafana**.
 
 | `admin_users`
-| Stocke les comptes administrateurs (`username` unique + `password_hash` salé).
+| Stocke les comptes administrateurs (`username` unique + `password_hash` `bcrypt`).
 |===
 
-=== Cycle de vie MLOps du modèle (MLflow)
+=== Cycle de vie MLOps YOLO (`models_training` + MLflow)
 
-* **Séparation des jeux de données (`TC4`) :** les séquences vidéo `train`, `validation` et `test` sont découpées par journées ou séquences distinctes pour éliminer toute fuite d'images quasi identiques.
-* **Suivi et enregistrement :** chaque entraînement ou évaluation YOLO + IoU enregistre dans **MLflow** les paramètres (modèle, seuil IoU, résolution), les métriques (`Precision`, `Recall`, `F1-score` sur `occupied`) et la matrice de confusion (`R15`).
-* **Promotion `@champion` :** seul un modèle atteignant `F1 ≥ 0,90` est promu dans le **MLflow Model Registry** et chargé par `vision-service`.
+1. **Un masque par vue caméra (`TC1`) :** toutes les vidéos issues d'un même angle fixe (matin, nuit, pluie) partagent le même `mask.png` / `spots.json`. Un nouveau masque n'est créé (`desktop_front_app` `Draw Spots` ou `spot_helpers.py`) que pour une nouvelle caméra.
+2. **Évaluation sous `YOLOPredictor` :** `dataset.py` prépare `manifest.json` depuis une vidéo + masque, et `evaluate.py` mesure `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt` + `IoU`) sur le même jeu de test.
+3. **Stockage MLflow & Promotion `@champion` (`R15`) :**
+   * Les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont envoyées au serveur MLflow.
+   * Avec `--serve-artifacts --artifacts-destination /mlflow/artifacts`, les poids `.pt` sont archivés dans le volume Docker `mlflow_data` via HTTP (`mlflow-artifacts:/`), et le meilleur modèle atteignant `F1 ≥ 0,90` est promu **`@champion`** pour être consommé par `vision-service`.
+4. **Budget stockage local (`TC5`) :** les poids légers (`~6 Mo`) et vidéos `.mp4` (`data/videos/`) restent en local et sont exclus de Git via `.gitignore`.
 
-=== Règles transverses d'état et d'alerte
+=== Règles transverses d'occupation, d'alertes et de sécurité
 
-* **Calcul d'occupation et état `unknown` (`R3`, `R9`) :** lorsque toutes les places sont connues, `taux = 100 × occupées / total`. En cas de coupure flux `> 10 s`, les places passent à `unknown` et ne sont **jamais** comptées comme `vacant` ; le taux global est marqué indisponible et les alertes Resend sur taux sont suspendues.
-* **Hystérésis des alertes (`R5`, `R11`) :** l'alerte est émise une fois lorsque le taux franchit `threshold_pct` (et s'y maintient `hold_seconds` en V2), puis `is_armed` passe à `false` jusqu'à ce que le taux redescende sous `reactivation_pct` (`< threshold_pct` en V1, seuil distinct ex. `< 80 %` en V2).
-* **Moyennes historiques pondérées (`R13`) :** dans Grafana, les agrégations horaires/journalières sont pondérées par la durée de chaque état connu ; les intervalles `unknown` sont exclus et signalés.
-
-=== Sécurité et gestion des secrets (`R14`)
-
-* **Authentification Admin :** routes de configuration protégées par couple `username` / `password` vérifié contre un hachage fort (`bcrypt`/`argon2`) avec session/jeton signé.
-* **Chiffrement & Secrets :** sur réseau non fiable, les accès Web/Admin et Grafana passent par HTTPS/TLS ; la clé API **Resend** et les identifiants DB/MQTT sont injectés via variables d'environnement (`.env`) et jamais commités.
+* **Calcul d'occupation (`R3`, `R9`) :** taux = `100 × occupées / total` sur les places connues. Toute place marquée `unknown` n'est jamais comptée comme `vacant` et bloque les alertes globales dans `AlertEngine`.
+* **Hystérésis des alertes (`R5`, `R11`) :** l'e-mail **Resend** n'est envoyé qu'une fois au dépassement de `threshold_pct` (maintenu `hold_seconds`), puis `is_armed` repasse à `false` jusqu'à ce que l'occupation redescende sous `reactivation_pct`.
+* **Sécurité (`R14`) :** les endpoints d'administration (`PUT /api/spots`, `PUT /api/settings`) exigent un cookie JWT valide obtenu après vérification `bcrypt` sur `POST /auth/login`. Les secrets (`.env`) ne sont jamais commités.

@@ -1,34 +1,39 @@
 [[section-risks-and-technical-debt]]
 == Risques et Dette Technique
 
-Le tableau suivant identifie les principaux risques techniques et opérationnels avant implémentation ainsi que les mesures d'atténuation retenues :
+Le tableau suivant recense les principaux risques techniques identifiés et leurs mesures d'atténuation :
 
 [cols="2,1,1,4", options="header"]
 |===
 | Risque | Probabilité | Impact | Mitigation prévue
 
-| **Déplacement ou zoom de la caméra**
+| **Changement d'angle caméra ou de résolution**
 | Moyenne
 | Élevé
-| Les polygones `spot_id` étant liés aux pixels (`TC1`), fournir un éditeur visuel simple dans le panneau Admin (`R1`) pour recalibrer rapidement les zones.
+| `1 masque par vue caméra` (`TC1`) : utiliser `desktop_front_app/` (`Draw Spots`) et `vision_service/spot_helpers.py` pour redimensionner/extraire ou redessiner les zones sur la 1ʳᵉ image.
 
-| **Dégradation nocturne, pluie ou occultation (`F1 < 0,90`)**
+| **Conditions difficiles (nuit, pluie, ombres portées)**
 | Moyenne
 | Élevé
-| Mesurer les performances par conditions dans **MLflow** (`R15`) ; fine-tuner YOLO sur des séquences variées et ajuster le seuil IoU + la confirmation multi-frames (`R10`).
+| Échantillonner des vidéos variées (`TC4`), comparer `yolov8n-obb.pt` / `yolov8n.pt` et ajuster `--conf` / `--iou` / `overlap_mode` dans **MLflow** (`R15`).
 
-| **Charge CPU élevée lors de l'inférence YOLO (sans GPU)**
+| **Auto-évaluation biaisée des labels brouillons**
+| Moyenne
+| Élevé
+| Inspecter visuellement les images `review_*.jpg` générées par `models_training/dataset.py --prelabel` avant de valider `manifest.json` comme vérité terrain (`TC4`).
+
+| **Charge CPU élevée sans GPU lors de l'inférence**
 | Élevée
 | Moyen
-| Utiliser un modèle léger (`yolov8n`), cadencer l'analyse (ex. 1 à 2 trames/s suffit pour `R16 ≤ 3–5 s`) et exploiter l'accélération matérielle disponible.
+| Utiliser des poids légers (`yolov8n-obb.pt` / `yolov8n.pt`) et ajuster `frame_step` (ex. `15`) ou la cadence de prédiction.
 
-| **Indisponibilité temporaire de l'API Resend ou du broker MQTT**
+| **Croissance du stockage local (vidéos & MLflow)**
 | Faible
 | Moyen
-| Conserver les notifications **in-app** en parallèle, journaliser les échecs dans `alert_events` et implémenter reconnexion automatique + backoff (`R12`).
+| Exclure `data/`, `data_/`, `*.pt` et `mlartifacts/` de Git (`.gitignore`), échantillonner les frames en `.jpg` espacés (`2–5 s`) et limiter la taille des vidéos de démo (`~0,5–2 Go` au total).
 
-| **Croissance du volume PostgreSQL et artefacts MLflow**
+| **Indisponibilité temporaire de Resend ou Mosquitto**
 | Faible
-| Faible
-| Indexer `observations(spot_pk, observed_at)`, éviter d'enregistrer les frames brutes en base et prévoir une politique de rétention/archivage.
+| Moyen
+| Journaliser le statut (`sent`/`dry_run`/`failed`) dans `alert_events` (visible dans Grafana) et activer la reconnexion automatique MQTT (`R12`).
 |===

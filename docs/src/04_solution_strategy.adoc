@@ -1,73 +1,54 @@
 [[section-solution-strategy]]
 == Stratégie de Solution
 
-Cette section présente les décisions architecturales directrices qui permettent de satisfaire les exigences `R1` à `R18` de la V1 puis de la V2.
+Pour rester simple, maintenable et rigoureux sur le plan Deep Learning, le système repose sur **quatre piliers** clairs :
 
-=== Découplage événementiel via MQTT
+=== 1. Un prédicteur unique et simple : `YOLOPredictor` (`YOLOv8 + IoU`)
 
-Pour garantir que chaque observation produite par la vision soit exploitée à l'identique par l'affichage, le stockage et l'alerte (`R4`), le système adopte une architecture modulaire centrée sur un **broker MQTT** :
+Le système repose sur un contrat prédictif léger et direct :
 
-* Le **Vision Service** se concentre uniquement sur l'analyse d'image et publie des événements normalisés sur des topics MQTT dédiés.
-* Le backend **FastAPI** (et ses workers) s'abonne aux événements pour les persister dans **PostgreSQL**, mettre à jour l'interface temps réel et évaluer les règles d'alerte.
-* En V2, ce découplage facilite la détection de perte de vie (_heartbeat_ / _Last Will_) et la reprise automatique après interruption réseau (`R12`).
+[source,python]
+----
+predict(frame, spots) -> [{spot_id, state ("occupied" | "vacant"), confidence}]
+----
 
-=== Stratégie de vision par ordinateur : YOLO préentraîné + IoU
+* **`YOLOPredictor` (`YOLOv8 + IoU`, défaut production `ADR-01`) :** détecte tous les véhicules sur l'image complète (`yolov8n-obb.pt` en vue aérienne ou `yolov8n.pt` en vue CCTV inclinée) puis calcule le chevauchement **IoU** (<<section-resources,Ressources>>) avec les polygones de places (`R2`). Ne nécessite aucun réentraînement quand les places changent.
 
-Plutôt que d'entraîner dès le départ un classifieur spécifique à un seul parking et fragile aux changements d'éclairage, la détection repose sur **YOLO préentraîné + calcul d'IoU (Intersection over Union)** :
+=== 2. Boucle MLOps complète via MLflow (`R15`)
 
-1. **Détection pleine image :** YOLO détecte en une passe les véhicules présents sur l'image (classes `car`, `motorcycle`, `bus`, `truck`), ce qui permet d'ignorer les piétons ou objets parasites.
-2. **Projection sur les zones configurées :** pour chaque place définie manuellement par l'administrateur (`R1`), le système calcule le chevauchement (**IoU**, voir <<section-resources,Ressources>>) entre le polygone de la place et les boîtes englobantes des véhicules détectés (`R2`).
-3. **Évolutivité vers `R15` :** si les tests sur le parking cible montrent un `F1-score < 0,90` (par exemple sur des véhicules très éloignés ou partiellement occultés), le même pipeline permet de remplacer simplement les poids par un modèle YOLO fine-tuné sur des séquences annotées.
+* Le module hors-ligne `models_training/` génère les manifestes d'évaluation depuis une vidéo + un masque (`dataset.py`), évalue les modèles YOLO sur le **même jeu de test** (`evaluate.py`) et enregistre toutes les expériences dans **MLflow** (`Precision`, `Recall`, `F1-score`, `confusion_matrix.png`).
+* Seul un modèle franchissant la porte qualité **`F1 ≥ 0,90`** est promu **`@champion`** dans le **MLflow Model Registry** (stocké localement via `--serve-artifacts` dans le volume Docker `mlflow_data`).
+* Au démarrage, `vision-service` télécharge automatiquement le modèle **`@champion`** depuis MLflow.
 
-=== Stratégie de fiabilité et de gestion des états (V2)
+=== 3. Découplage MQTT et Backend en couches claires (`api/`, `services/`, `db/`)
 
-Pour éviter les clignotements de statut et les fausses alertes en conditions réelles, une couche de **stabilisation** encadre les sorties du modèle :
+* **`vision-service`** lit la vidéo `.mp4`, produit les observations via `@champion`, génère optionnellement une vidéo `.mp4` annotée (vert/rouge) et publie sur **MQTT** (`mosquitto`, `R4`).
+* **`backend`** est organisé en trois couches lisibles sans code HTML/JS :
+  * `api/` : endpoints REST (`auth`, `config`, `history`) documentés automatiquement par Swagger (`/docs`) et protégés par authentification (`R14`).
+  * `services/` : worker MQTT, hachage/JWT (`security`) et moteur d'alertes (**Resend** + hystérésis `R5`, `R11`).
+  * `db/` : modèles SQLAlchemy et requêtes **PostgreSQL** (`R1`, `R6`).
 
-* **Confirmation multi-frames (`R10`) :** un changement `vacant <-> occupied` n'est validé qu'après `N` observations successives concordantes (ex. 3 frames).
-* **Gestion de perte de flux (`R9`) :** au-delà de `10 s` sans nouvelle image exploitable, les places passent à l'état `unknown`. L'interface signale l'indisponibilité, exclut ces places du calcul du taux d'occupation global et suspend les nouvelles alertes basées sur ce taux.
-* **Hystérésis des alertes (`R11`) :** en V2, l'alerte n'est envoyée qu'après maintien au-dessus du seuil (ex. `≥ 90 %` pendant `10 s`), et ne se réarme que lorsque le taux repasse sous un seuil inférieur distinct (ex. `< 80 %`).
+=== 4. Grafana comme unique tableau de bord (`R3`, `R7`)
 
-=== Répartition des interfaces, du stockage et des alertes
+* Au lieu de développer une application web front-end complexe (WebSockets / SSE / MJPEG / cache RAM `live_state`), **Grafana** lit directement **PostgreSQL** avec rafraîchissement automatique (`5 s`) pour afficher :
+  * Le taux d'occupation instantané (jauge `%`), le décompte libre/occupé et l'état détaillé par place (`P-01`, `P-02`, ...).
+  * Les courbes historiques filtrables par date (`R7`) et le journal des alertes e-mail envoyées (`alert_events`).
 
-[cols="2,4,2", options="header"]
-|===
-| Composant | Responsabilité principale dans la stratégie | Exigences adressées
-
-| **FastAPI + Interface Web**
-| Sert la vidéo annotée en direct (rectangles **vert** / **rouge** / **gris**), les compteurs temps réel, les notifications in-app et le panneau d'administration protégé par `username` + `password`.
-| `R1`, `R3`, `R14`, `R16`
-
-| **PostgreSQL**
-| Stocke durablement les zones (`spot_id`), les paramètres, les comptes Admin (mots de passe hachés) et l'historique complet en distinguant temps vidéo et date de traitement.
-| `R1`, `R6`
-
-| **Grafana**
-| Fournit les graphiques historiques filtrables par période (`R7`) et les agrégations pondérées par durée par heure et par jour (`R13`) sans réinventer un moteur de graphiques.
-| `R7`, `R13`
-
-| **Resend + Alertes In-App**
-| Double canal de notification : bannière visible immédiatement dans l'application + envoi d'un e-mail fiable au gestionnaire via l'API Resend lors du déclenchement d'un épisode d'alerte.
-| `R5`, `R11`
-|===
-
-=== Alignement Stratégie ↔ Objectifs de qualité
+=== Alignement Stratégie ↔ Exigences
 
 [cols="2,4", options="header"]
 |===
-| Objectif qualité | Moyen architectural principal
+| Objectif | Moyen architectural principal
 
-| **Précision (`R15`, F1 ≥ 0,90)**
-| YOLO préentraîné filtré sur les véhicules + IoU par polygone + suivi et registre **MLflow** (`@champion`) sur séquences séparées.
+| **Précision & Évaluation (`R15`)**
+| `YOLOPredictor` (`YOLOv8 + IoU`) évalué sous manifeste fixe et suivi **MLflow** (`F1 ≥ 0,90`, `@champion`).
 
-| **Faible latence (`R16`, ≤ 3 s / 5 s)**
-| Inférence sur une seule passe par frame + diffusion immédiate des événements via **MQTT** et mise à jour UI par **HTTP MJPEG / SSE** (sans WebSocket redondant).
+| **Simplicité d'interface (`R1`, `R3`, `R7`)**
+| App desktop `desktop_front_app/` (`Draw Spots` + auth) & `spot_helpers.py`, **Swagger `/docs`** pour l'admin, **Grafana** comme dashboard unique et `.mp4` annoté pour la démo.
 
-| **Continuité & Fiabilité (`R17`, `R9`–`R12`)**
-| Services découplés avec reconnexion MQTT/caméra automatique, confirmation sur `N` frames et état explicite `unknown`.
-
-| **Sécurité (`R14`)**
-| Authentification `username` + `password` (mots de passe hachés, jeton/session) pour toute route Admin et transport HTTPS/TLS.
+| **Alertes fiables (`R5`, `R11`)**
+| `AlertEngine` avec `threshold_pct`, `hold_seconds`, `reactivation_pct` et envoi e-mail via **Resend**.
 
 | **Reproductibilité (`R18`)**
-| Stack orchestrée par **Docker Compose** (FastAPI, Mosquitto MQTT, PostgreSQL, Grafana, MLflow) avec pipeline **CI/CD self-hosted** (macOS / Windows).
+| Dépendances gérées uniquement par `pyproject.toml` / `uv.lock` et stack orchestrée via `docker-compose.yml`.
 |===

@@ -1,14 +1,17 @@
 [[section-introduction-and-goals]]
 == Introduction et Objectifs
 
-Le système **Smart Parking Occupancy Detection & Alert System** permet de déterminer automatiquement l'occupation des places d'un parking à partir d'images vidéo, d'afficher la disponibilité en temps réel (avec superposition visuelle sur le flux vidéo), de notifier le gestionnaire lorsqu'un seuil d'occupation est franchi et d'analyser l'historique d'utilisation.
+Le système **Smart Parking Occupancy Detection & Alert System** détermine automatiquement l'occupation des places d'un parking à partir de vidéos enregistrées, met à jour les tableaux de bord **Grafana**, déclenche des alertes e-mail via **Resend** lorsqu'un seuil de capacité est dépassé et archive l'historique d'utilisation dans **PostgreSQL**.
 
 === Vue d'ensemble des exigences
 
-L'application est conçue de manière incrémentale en deux versions complémentaires, identifiées par une notation unique **`R1` à `R18`** :
+Le système est structuré autour d'une notation unique **`R1` à `R18`** distinguant le cœur académique livré (**V1 — Vidéo enregistrée, Pipeline DL unifié, Grafana & E-mail**) et d'éventuelles extensions temps réel (**V2 — Évolutions futures optionnelles**) :
 
-* **V1 — Prototype fonctionnel complet (`R1`–`R7`) :** analyse d'une **vidéo enregistrée** d'un parking (angle fixe, places définies manuellement), affichage des compteurs et du flux annoté (HTTP MJPEG), historique persistant (PostgreSQL + Grafana), consultation par période et notification (Resend + in-app) lors du franchissement d'un seuil.
-* **V2 — Surveillance en direct, simulation de flux et fiabilité (`R8`–`R14`) :** analyse d'un **flux vidéo en direct** (fourni par un **serveur de flux vidéo distant RTSP/HTTP** simulant une caméra ou par une caméra IP fixe), détection de perte de flux (`> 10 s` -> état `unknown`), confirmation temporelle sur `N` frames, durée de maintien et seuil de réactivation des alertes, reprise automatique après coupure, agrégations horaires/journalières et authentification Admin (`username` / `password`).
+* **V1 — Système cible simplifié (`R1`–`R7`, `R14`–`R18`) :**
+  * Préparation des zones (`1 masque par vue caméra` via `desktop_front_app` / `spot_helpers.py` ou `mask.png`) et analyse de **vidéos enregistrées `.mp4`**.
+  * Évaluation Deep Learning hors-ligne (`models_training/` + **MLflow**) pour `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` en vue aérienne, `yolov8n.pt` en vue CCTV) via le contrat `SpotPredictor` avant promotion **`@champion`** (`F1 ≥ 0,90`).
+  * Architecture backend légère sans interface web HTML/JS personnalisée : API REST **FastAPI** structurée (`api/`, `services/`, `db/`) + bus **MQTT** + persistance **PostgreSQL** + alertes e-mail **Resend** + tableaux de bord **Grafana** (compteurs directs et courbes historiques) + export vidéo `.mp4` annoté optionnel (rectangles verts/rouges).
+* **V2 — Évolutions futures optionnelles (`R8`–`R13`) :** ajout ultérieur de caméras IP/RTSP en direct, détection de perte de flux `> 10 s` (`unknown`), lissage multi-frames (`R10`), reconnexion automatique flux et moyennes pondérées. _(Note : le maintien temporaire et l'hystérésis `R11` sont déjà pris en charge dans `AlertEngine`.)_
 
 .Exigences fonctionnelles et règles métier (`R1`–`R14`)
 [cols="1,3,1,3", options="header"]
@@ -16,79 +19,79 @@ L'application est conçue de manière incrémentale en deux versions complément
 | ID | Exigence | Version | Critère d'acceptation
 
 | R1
-| Définir et persister les zones des places avec un identifiant unique (`spot_id`), en refusant les doublons.
+| Définir et persister les zones des places (`1 masque par caméra`, section `Draw Spots` de `desktop_front_app/` + `spot_helpers.py` ou API) avec `spot_id` unique, en refusant les doublons.
 | V1 (Must)
-| Les zones sont rechargées après redémarrage ; tout `spot_id` dupliqué est refusé.
+| Les zones sont rechargées après redémarrage ; tout `spot_id` dupliqué est refusé (`HTTP 400`).
 
 | R2
-| Analyser une vidéo à angle fixe et attribuer l'état `occupied` ou `vacant` à chaque place observable, avec horodatage.
+| Analyser une vidéo `.mp4` à angle fixe et attribuer l'état `occupied` ou `vacant` à chaque place via le contrat `SpotPredictor` (`@champion`), avec horodatage.
 | V1 (Must)
-| Chaque observation produite contient `spot_id`, `state` (`occupied`/`vacant`) et `timestamp`.
+| Chaque observation produite contient `spot_id`, `state` (`occupied`/`vacant`) et `observed_at`.
 
 | R3
-| Afficher les places libres, occupées, le taux d'occupation (`100 × occupées / total`) et le flux vidéo annoté (rectangles verts/rouges).
+| Afficher dans **Grafana** les places libres, occupées et le taux d'occupation (`100 × occupées / total`), avec export `.mp4` annoté optionnel (rectangles verts/rouges).
 | V1 (Must)
-| Pour 8 places occupées sur 10, l'interface affiche 8 occupées, 2 libres, 80 % et les rectangles correspondants.
+| Pour 8 places occupées sur 10, Grafana affiche 8 occupées, 2 libres et 80 % ; la vidéo exportée trace les cadres verts/rouges.
 
 | R4
-| Transmettre chaque observation via MQTT sans altération (`spot_id`, `state`, `timestamp`) vers l'affichage, le stockage et l'alerte.
+| Transmettre chaque observation via **MQTT** sans altération (`spot_id`, `state`, `observed_at`) vers le stockage et le moteur d'alerte.
 | V1 (Must)
-| Une observation de test est reçue et exploitée par les trois fonctions sans modification de ses champs.
+| Une observation publiée sur MQTT est persistée en base et évaluée pour les alertes sans modification de ses champs.
 
 | R5
-| Configurer un seuil d'occupation et émettre une notification unique (**Resend** e-mail + **in-app**) lors de son franchissement.
+| Configurer un seuil d'occupation et émettre une notification e-mail unique (**Resend**, journalisée dans `alert_events`) lors de son franchissement.
 | V1 (Must)
-| Avec seuil à 90 %, le passage de 80 % à 90 % déclenche 1 alerte ; le maintien à 90 % ne la répète pas.
+| Avec seuil à 90 %, le passage de 80 % à 90 % déclenche 1 e-mail et 1 trace DB ; le maintien à 90 % ne répète pas l'alerte.
 
 | R6
-| Conserver un historique persistant en base en distinguant parking, session, temps vidéo et date de traitement.
+| Conserver un historique persistant en base en distinguant parking, session, temps vidéo (`video_time_sec`) et date de traitement (`processed_at`).
 | V1 (Must)
 | Les observations restent consultables après redémarrage ; une relecture vidéo ne se confond pas avec une nouvelle capture.
 
 | R7
-| Permettre de consulter l'évolution du taux d'occupation sur une période valide (Grafana / interface).
+| Permettre de consulter l'évolution du taux d'occupation et l'historique des alertes sur une période valide dans **Grafana** (ou `GET /api/history`).
 | V1 (Must)
-| Le graphique n'affiche que les observations de la période choisie ; une période invalide retourne une erreur explicite.
+| Le graphique n'affiche que les observations de la période choisie ; une période invalide retourne une erreur explicite (`HTTP 400`).
 
 | R8
-| Analyser un flux vidéo en direct depuis un serveur de flux distant (RTSP/HTTP) simulant une caméra fixe (ou une caméra IP).
-| V2 (Must)
-| Une entrée puis une sortie de véhicule sur le flux distant sont reflétées sur le dashboard en direct.
+| Analyser un flux vidéo en direct depuis un serveur distant (RTSP/HTTP) ou une caméra IP fixe.
+| V2 (Future)
+| Une entrée puis une sortie sur le flux distant sont reflétées dans Grafana.
 
 | R9
 | Signaler toute perte de flux `> 10 s`, marquer les états périmés comme `unknown` (jamais comptés comme libres) et suspendre les alertes de taux global.
-| V2 (Must)
-| Après 10 s sans trame, l'UI signale la perte de flux, affiche le taux global indisponible et bloque toute nouvelle alerte Resend.
+| V2 (Future / Sûreté active)
+| Si des places sont marquées `unknown`, le calcul de taux est suspendu et aucune alerte Resend n'est émise.
 
 | R10
-| Confirmer un changement d'occupation sur un nombre configurable d'observations concordantes successives.
-| V2 (Must)
-| Avec 3 observations requises, un changement isolé sur 1 frame n'est pas validé ; 3 frames concordantes le sont.
+| Confirmer un changement d'occupation sur un nombre configurable `N` d'observations concordantes successives.
+| V2 (Future)
+| Avec 3 observations requises, un faux positif isolé sur 1 trame ne bascule pas l'état.
 
 | R11
-| Gérer une durée de maintien au-dessus du seuil et un seuil distinct de réactivation des alertes.
-| V2 (Must)
-| Avec seuil 90 % maintenu 10 s et réactivation `< 80 %`, une seule alerte est envoyée par épisode de saturation.
+| Gérer une durée de maintien (`hold_seconds`) au-dessus du seuil et un seuil distinct de réactivation (`reactivation_pct`) des alertes.
+| V1 / V2 (Must)
+| Avec seuil 90 % maintenu `10 s` et réactivation `< 80 %`, un seul e-mail est envoyé par épisode de saturation.
 
 | R12
-| Reprendre automatiquement les échanges interrompus avec le serveur de flux, le broker MQTT ou la base de données.
-| V2 (Must)
-| Après une interruption de 30 s, l'état courant est de nouveau transmis et affiché dans les 10 s suivant le retour du composant.
+| Reprendre automatiquement les échanges interrompus avec le broker MQTT, la base ou la source vidéo.
+| V1 (MQTT) / V2 (Flux)
+| Après coupure de `mosquitto`, la reconnexion automatique reprend l'envoi des observations.
 
 | R13
-| Présenter l'occupation moyenne pondérée par la durée, par heure et par jour (Grafana), en excluant les intervalles `unknown`.
-| V2 (Should)
-| Sur données contrôlées, les moyennes correspondent au calcul pondéré attendu ; les périodes sans données sont signalées.
+| Présenter dans Grafana l'occupation moyenne pondérée par la durée, par heure et par jour, en excluant les intervalles `unknown`.
+| V2 (Future)
+| Les moyennes horaires/journalières correspondent au calcul pondéré par durée attendu.
 
 | R14
-| Réserver les modifications de configuration (zones, source vidéo, seuils) aux administrateurs authentifiés (`username` / `password`) sur transport chiffré.
-| V2 (Must)
-| Un utilisateur non authentifié ne peut modifier ni les zones ni les seuils ; les échanges exposés sur réseau non fiable utilisent HTTPS/TLS.
+| Réserver les modifications de configuration (`spots`, source vidéo, seuils d'alerte) aux administrateurs authentifiés (`username` / `password`).
+| V1 (Must)
+| Un appel non authentifié à `PUT /api/spots` ou `PUT /api/settings` est refusé (`HTTP 401/403`).
 |===
 
 [IMPORTANT]
 ====
-**Hors périmètre :** la réservation de places, le paiement et la reconnaissance automatique des plaques d'immatriculation ne font pas partie de ce système.
+**Hors périmètre :** la réservation de places, le paiement, la reconnaissance automatique des plaques d'immatriculation et le développement d'une interface web HTML/JS personnalisée (remplacée par **Grafana** + **Swagger `/docs`**) ne font pas partie de ce système.
 ====
 
 === Objectifs de qualité
@@ -100,23 +103,23 @@ Les objectifs de qualité mesurables suivants (`R15`–`R18`) guident les choix 
 | ID | Objectif qualité | Motivation et critère mesurable | Version
 
 | R15
-| **Précision de détection**
-| Le modèle de vision (YOLO + IoU) doit atteindre un **F1-score ≥ 0,90** sur la classe `occupied` sur un jeu de test annoté et indépendant (vérifié via precision, recall et matrice de confusion).
+| **Précision & Évaluation DL**
+| Évaluer nos variantes `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` / `yolov8n.pt` via `models_training/evaluate.py`) sur un jeu de test vérifié (`models_training/dataset.py`) dans **MLflow** ; le modèle `@champion` doit viser **F1-score ≥ 0,90** sur `occupied` (avec Precision, Recall et matrice de confusion).
 | V1
 
 | R16
-| **Réactivité (Faible latence)**
-| Une observation doit être affichée au plus tard **3 s** après sa production en V1 (95 % des cas) et un changement confirmé reflété en **≤ 5 s** après visibilité sur le flux en V2 (95 % des cas).
-| V1 / V2
+| **Réactivité**
+| Une observation extraite d'une trame `.mp4` doit être persistée en base et éligible aux alertes en **≤ 3 s** (95 % des cas) et visible au rafraîchissement **Grafana** (`5 s`).
+| V1
 
 | R17
-| **Continuité de fonctionnement**
-| Fonctionner pendant **≥ 2 heures** en continu sans arrêt inattendu sur la configuration de référence.
-| V2
+| **Stabilité d'exécution**
+| Traiter l'intégralité des séquences vidéo `.mp4` de démonstration sans fuite mémoire ni arrêt inattendu des conteneurs.
+| V1
 
 | R18
 | **Reproductibilité**
-| Permettre l'installation et l'exécution complètes dans un environnement propre à partir d'une procédure documentée et de dépendances identifiées.
+| Permettre l'installation et l'exécution complètes sur macOS, Windows ou Linux via `uv` (`pyproject.toml`) et **Docker Compose**.
 | V1
 |===
 
@@ -126,19 +129,19 @@ Les objectifs de qualité mesurables suivants (`R15`–`R18`) guident les choix 
 |===
 | Rôle | Besoins et attentes | Interface principale
 
-| **Conducteur**
-| Consulter rapidement le nombre de places libres et l'état du parking sans authentification (`R3`).
-| Interface Web publique (vue disponibilité)
+| **Conducteur / Opérateur**
+| Consulter rapidement le nombre de places libres, l'occupation par place et le taux global sans code complexe.
+| Tableaux de bord **Grafana** (`localhost:3000`)
 
 | **Gestionnaire de parking**
-| Surveiller l'occupation en temps réel, visualiser le flux vidéo annoté, recevoir les alertes de saturation (`R5`, `R11`) et analyser l'historique (`R7`, `R13`).
-| Interface Web (live + notifications in-app) & Tableaux de bord **Grafana** + E-mails **Resend**
+| Suivre l'occupation, analyser les périodes chargées (`R7`), consulter l'historique des alertes et recevoir les e-mails de saturation (`R5`, `R11`).
+| **Grafana** & E-mails **Resend**
 
 | **Administrateur**
-| Se connecter par `username` / `password` (`R14`), dessiner/modifier les zones des places (`R1`), configurer la source vidéo/flux et ajuster les seuils et délais d'alerte.
-| Panneau d'administration Web (authentifié)
+| S'authentifier (`username` / `password`, `R14`), dessiner le masque caméra dans `desktop_front_app/` (`Draw Spots`), charger les zones (`R1`), choisir la vidéo `.mp4` et régler les seuils.
+| App desktop `desktop_front_app/` + **FastAPI Swagger UI** (`localhost:8000/docs`)
 
-| **Professeur / Évaluateur**
-| Évaluer la qualité du modèle de vision (`R15`), la pertinence des choix techniques documentés et la conformité de l'application complète V1/V2 (`R18`).
-| Documentation d'architecture, rapport d'évaluation du modèle et démonstration exécutable
+| **Professeur / Évaluateur (Deep Learning)**
+| Vérifier la méthodologie DL (préparation des manifestes vérifiés, évaluation `YOLOPredictor` + `IoU`, métriques Precision/Recall/F1, matrice de confusion et registre `@champion`) et la démonstration exécutable.
+| **MLflow UI** (`localhost:5001`), **Grafana**, app `start:app` / `.mp4` annoté et documentation
 |===

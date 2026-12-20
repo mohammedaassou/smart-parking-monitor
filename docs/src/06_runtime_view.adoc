@@ -1,30 +1,31 @@
 [[section-runtime-view]]
 == Vue d'Exécution
 
-Cette section illustre le comportement dynamique du système à travers les deux scénarios d'exécution les plus critiques : le **scénario nominal** (de l'authentification Admin jusqu'à l'alerte) et le **scénario de perte de flux et reprise automatique (V2)**.
+Cette section décrit les deux workflows d'exécution : la **chaîne Deep Learning hors-ligne** (préparation -> entraînement -> MLflow) et le **scénario d'exécution vidéo & alerte** (vision -> MQTT -> PostgreSQL -> Grafana & Resend).
 
-=== Scénario 1 — Scénario nominal : Détection, Affichage et Alerte
+=== Scénario 1 — Évaluation Deep Learning hors-ligne (`models_training` -> MLflow)
 
-Ce scénario décrit le flux complet sur un parking de 10 places (`P-01` à `P-10`), avec un seuil d'alerte à `90 %` :
+1. **Définition du masque caméra :** l'administrateur se connecte dans `desktop_front_app/` (`Draw Spots`) pour dessiner sur la 1ʳᵉ image ou importer un masque `mask.png` existant via `spot_helpers.py` (`1 masque par vue caméra`).
+2. **Préparation du manifeste (`dataset.py` / `dataset/build_dataset.py`) :** des trames représentatives d'une vidéo `.mp4` et son masque sont échantillonnées dans `manifest.json` (`build_test_manifest`, avec vérification visuelle des `review_*.jpg` pour garantir un jeu de test fiable `TC4`). Optionnellement, `build_dataset_from_video` extrait des vignettes `empty/` et `not_empty/`.
+3. **Benchmark `YOLOPredictor` (`evaluate.py`) :** `evaluate_manifest` évalue `YOLOPredictor` (`yolov8n-obb.pt` en vue aérienne ou `yolov8n.pt` en CCTV) sur `manifest.json` via `SpotPredictor.predict(frame, spots)`.
+4. **Promotion MLflow (`R15`) :** les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont journalisées dans **MLflow** (`localhost:5001`). Le meilleur modèle atteignant `F1 ≥ 0,90` téléverse ses poids `.pt` et reçoit l'alias **`@champion`**.
 
-.Scénario nominal — Authentification, détection temps réel, persistance et alerte
+=== Scénario 2 — Exécution nominale : Vidéo enregistrée, Stockage, Alerte e-mail et Grafana
+
+Ce scénario illustre le traitement d'un parking de 10 places (`P-01` à `P-10`), avec seuil d'alerte à `90 %` :
+
+.Scénario nominal — De l'authentification Admin jusqu'à l'alerte Resend et Grafana
 image::6_1_nominal_flow.png[Scénario nominal, width=100%]
 
-1. **Authentification et configuration (Admin) :** l'administrateur se connecte via `username` + `password` (`POST /auth/login`, `R14`), dessine les polygones des 10 places (`spot_id` uniques, `R1`) et configure le seuil à `90 %` (sauvegardés dans `PostgreSQL` et chargés par `VisionService`).
-2. **Capture et inférence :** pour chaque trame vidéo analysée, `VisionService` exécute **YOLO**, calcule l'**IoU** avec chaque zone (`R2`) et confirme les changements d'état sur `N` frames consécutives (`R10`).
-3. **Diffusion double flux :**
-   * Le flux vidéo annoté (**HTTP MJPEG** : rectangles **verts** pour `vacant`, **rouges** pour `occupied`) est transmis à l'interface Web (`R3`, `R16`).
-   * L'observation `{spot_id: "P-09", state: "occupied", timestamp}` est publiée sur **MQTT** (unique bus d'événements) sans modification (`R4`).
-4. **Stockage et visualisation :** `FastAPIBackend` reçoit le message MQTT, enregistre l'observation dans `PostgreSQL` (`R6`) et met à jour les compteurs via **SSE** (`9 occupées / 1 libre = 90 %`). **Grafana** exploite ces données pour les courbes historiques et moyennes (`R7`, `R13`).
-5. **Déclenchement de l'alerte (`R5`, `R11`) :** le taux passant de `80 %` à `90 %` (maintenu `10 s` en V2), le moteur d'alerte envoie **un seul e-mail** via **Resend** et affiche une notification dans l'application. L'alerte ne se répétera pas tant que l'occupation ne redescend pas sous le seuil de réactivation (`< 80 %` en V2).
+1. **Configuration (Admin via `/docs`) :** l'administrateur se connecte (`POST /auth/login`, `R14`), enregistre les 10 places (`PUT /api/spots`, `R1`) et configure le seuil à `90 %` + e-mail destinataire (`PUT /api/settings`, sauvegardés dans PostgreSQL).
+2. **Inférence `@champion` (`vision-service` ou `start:app`) :** au démarrage, `registry.py` charge **`@champion`** (`YOLOPredictor`) depuis MLflow. `capture.py` lit la vidéo `.mp4`, `predictors.py` détermine l'état de chaque place (`R2`) et `annotator.py` écrit optionnellement la vidéo `.mp4` annotée (vert/rouge, `R3`).
+3. **Diffusion MQTT (`R4`) :** pour chaque place observée, `publisher.py` publie `{spot_id: "P-09", state: "occupied", video_time_sec, observed_at, session_id}` sur **Mosquitto**.
+4. **Persistance & Alerte (`backend`) :** `MQTTConsumerWorker` enregistre l'observation dans **PostgreSQL** (`R6`). Le taux atteignant `90 %` (9 occupées sur 10), `AlertEngine` déclenche **1 e-mail via Resend** et journalise l'événement dans `alert_events` (`R5`, `R11` : aucune répétition tant que le taux ne repasse pas sous `reactivation_pct`).
+5. **Consultation dans Grafana (`localhost:3000`) :** le tableau de bord Grafana (rafraîchissement `5 s`) affiche la jauge `90 %`, le détail des 10 places, l'évolution historique sur la période choisie (`R7`) et l'historique des alertes envoyées.
 
-=== Scénario 2 — Surveillance V2 : Perte de flux (`> 10 s`) et Reprise automatique
+=== Extension future (V2) — Surveillance temps réel & perte de flux (`R8`–`R10`, `R12`)
 
-Ce scénario garantit la conformité aux exigences de fiabilité **V2** (`R9`, `R12`) lorsque le serveur de flux vidéo distant (ou la caméra) se coupe puis revient :
-
-.Scénario V2 — Perte de flux vidéo, passage en état unknown et reprise automatique
+.Scénario d'évolution V2 — Perte de flux vidéo, passage en état unknown et reprise automatique
 image::6_2_stream_loss_recovery.png[Scénario perte de flux et reprise, width=100%]
 
-1. **Détection de la coupure (`> 10 s`) :** si aucune trame valide n'est reçue pendant plus de `10 s`, le watchdog de `VisionService` bascule l'état des places concernées vers `unknown` et le publie sur **MQTT** (`R9`).
-2. **Protection métier (`R9`) :** `FastAPIBackend` met à jour l'interface Web en signalant l'indisponibilité du flux et le fait que **le taux global actuel est indisponible** (les places `unknown` ne sont jamais comptées comme libres). Les nouvelles alertes **Resend** basées sur le taux global sont suspendues.
-3. **Reprise automatique (`R12`) :** dès le retour du flux caméra (ou après reconnexion du broker/service), `VisionService` réanalyse les trames, reconfirme l'état des places et republie les observations valides. L'état courant est de nouveau affiché et exploitable dans les **`10 s`** suivant le retour du composant.
+Dans une future évolution connectée à une caméra IP/RTSP en direct (`R8`), si aucune image n'est reçue pendant `> 10 s`, les places basculeront à l'état `unknown` (`R9`) : la sécurité déjà intégrée dans `AlertEngine` empêche alors le calcul d'un taux trompeur et suspend les e-mails Resend jusqu'au retour automatique du flux (`R12`).

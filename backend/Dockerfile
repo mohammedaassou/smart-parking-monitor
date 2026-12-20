@@ -8,7 +8,6 @@ COPY pyproject.toml uv.lock /app/
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY backend /app/backend
-COPY frontend /app/frontend
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH=/app

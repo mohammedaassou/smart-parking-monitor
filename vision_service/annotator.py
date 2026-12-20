@@ -1,9 +1,10 @@
 from collections.abc import Mapping
+from pathlib import Path
 
 import cv2
 import numpy as np
 
-from vision_service.detector import SpotZone, VehicleDetection
+from vision_service.predictors import SpotZone, VehicleDetection
 
 # BGR colors for OpenCV drawing
 STATE_COLORS: dict[str, tuple[int, int, int]] = {
@@ -14,8 +15,9 @@ STATE_COLORS: dict[str, tuple[int, int, int]] = {
 
 
 class FrameAnnotator:
-    """Draws spot polygons, states, vehicle boxes, and summary banner (R3, R9)."""
+    """Draws spot polygons, states, vehicle boxes, and summary banner for MP4 export (R3, R9)."""
 
+    # Draw vehicles, spot states, and totals on a copy of the original frame.
     def annotate(
         self,
         frame: np.ndarray,
@@ -84,9 +86,31 @@ class FrameAnnotator:
         )
         return canvas
 
-    @staticmethod
-    def encode_jpeg(frame: np.ndarray, quality: int = 80) -> bytes:
-        ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
-        if not ok:
-            raise RuntimeError("Failed to encode frame as JPEG")
-        return buf.tobytes()
+
+class AnnotatedVideoWriter:
+    """Lazy MP4 writer saving one clean annotated demo pass without unbounded growth."""
+
+    # Remember the export path and frame rate until the first frame supplies the size.
+    def __init__(self, out_path: str | Path, fps: float = 5.0) -> None:
+        self.out_path = Path(out_path)
+        self.fps = fps
+        self._writer: cv2.VideoWriter | None = None
+
+    # Open the MP4 on the first frame, then append each annotated frame.
+    def write(self, frame: np.ndarray) -> None:
+        if self._writer is None:
+            self.out_path.parent.mkdir(parents=True, exist_ok=True)
+            h, w = frame.shape[:2]
+            self._writer = cv2.VideoWriter(
+                str(self.out_path),
+                cv2.VideoWriter_fourcc(*"mp4v"),
+                self.fps,
+                (w, h),
+            )
+        self._writer.write(frame)
+
+    # Release the writer so OpenCV can finish the MP4 file.
+    def close(self) -> None:
+        if self._writer is not None:
+            self._writer.release()
+            self._writer = None

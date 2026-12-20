@@ -1,50 +1,42 @@
 [[section-architecture-decisions]]
 == Décisions d'Architecture (ADR)
 
-Cette section justifie les choix technologiques structurants retenus face aux exigences `R1`–`R18` et à la contrainte `OC2`.
+Cette section justifie les choix techniques retenus face aux exigences `R1`–`R18` et aux contraintes de simplicité (`OC1`).
 
-=== ADR-01 — YOLO préentraîné + IoU pour la détection d'occupation
+=== ADR-01 — Prédicteur unique `YOLOPredictor` (`YOLOv8 + IoU`)
 
-Problème:: Déterminer l'état `occupied` / `vacant` de chaque place (`R2`) en visant `F1 ≥ 0,90` (`R15`) sans dépendre d'un seul décor de parking.
+Problème:: Identifier l'état `occupied` / `vacant` de chaque place (`R2`, `R15` `F1 ≥ 0,90`) avec le minimum de code possible tout en supportant des angles aériens et CCTV sans réentraînement à chaque changement de place.
 Alternatives envisagées::
-1. Classifieur léger par patch (`15×15` pixels, SVM) : rapide sur CPU mais très sensible aux changements de lumière, d'ombre et d'angle.
-2. CNN entraîné de zéro : exige un large jeu annoté dès le départ.
-3. **YOLO préentraîné (véhicules) + chevauchement IoU avec les polygones de places.**
-Décision:: Retenir **YOLO + IoU**. Il ignore les piétons/objets hors classes véhicules, généralise sans réentraînement initial et autorise un fine-tuning ciblé si `F1 < 0,90` sur le parking évalué.
+1. Entraîner et maintenir 3 classifieurs CNN PyTorch sur vignettes (`SimpleParkingCNN`, `MobileNetV3`, `ResNet-18`) en plus de YOLO.
+2. **Utiliser exclusivement `YOLOPredictor` (`YOLOv8 + ZoneIoUMatcher`) derrière le contrat `SpotPredictor`.**
+Décision:: Adopter **`YOLOPredictor` (`YOLO + IoU`)** comme unique implémentation : `yolov8n-obb.pt` pour les vues aériennes et `yolov8n.pt` pour les caméras CCTV inclinées, évalués dans `models_training/` et promus `@champion` dans MLflow (`R15`).
 
-=== ADR-02 — MLflow pour le suivi des expériences et le registre de modèles
+=== ADR-02 — MLflow Tracking & Registry avec `--serve-artifacts`
 
-Problème:: Garantir la traçabilité des évaluations (`R15`), comparer objectivement les versions de modèles/seuils IoU et reproduire le modèle déployé (`R18`).
-Alternatives envisagées:: Sauvegarde manuelle de fichiers `.pt` dans le dépôt Git (pollue Git et perd les métriques) vs **MLflow Tracking & Model Registry**.
-Décision:: Utiliser **MLflow** (conteneur Docker dédié) pour journaliser `Precision`, `Recall`, `F1-score` et la matrice de confusion, et servir la version validée (`@champion`) au `vision-service`.
+Problème:: Comparer objectivement les configurations/poids YOLO (`R15`) et permettre au client local comme au conteneur `vision-service` d'archiver et télécharger les poids `.pt` sans erreur de système de fichiers (`R18`).
+Décision:: Exécuter **MLflow** en conteneur Docker avec `--serve-artifacts --artifacts-destination /mlflow/artifacts` (transport HTTP `mlflow-artifacts:/`, volume persistant `mlflow_data`). Seul un modèle validé (`F1 ≥ 0,90`) obtient l'alias `@champion`.
 
-=== ADR-03 — MQTT comme unique bus d'événements + HTTP MJPEG / SSE pour l'UI
+=== ADR-03 — MQTT comme unique bus d'événements backend
 
-Problème:: Diffuser sans altération les observations vers l'affichage, le stockage et l'alerte (`R4`) tout en affichant la vidéo annotée dans un navigateur (`R3`) sans multiplier les protocoles redondants.
-Alternatives envisagées::
-1. Tout faire via appels REST synchrones : couple fortement la vision et le backend.
-2. Ajouter un WebSocket en plus de MQTT : redondant pour des mises à jour unidirectionnelles vers le navigateur.
-3. **MQTT pour les événements backend + HTTP MJPEG (vidéo) + SSE (compteurs/alertes UI).**
-Décision:: Conserver **MQTT** comme unique bus d'événements asynchrone (avec reconnexion auto `R12`), utiliser **HTTP MJPEG** pour le flux vidéo annoté et **SSE** pour pousser compteurs et notifications in-app sur HTTP standard.
+Problème:: Découpler `vision-service` du stockage et des alertes (`R4`, `R12`) sans multiplier les protocoles temps réel (WebSockets, SSE, MJPEG) devenus inutiles sans interface front-end sur mesure (`OC1`).
+Décision:: Conserver **MQTT** (`mosquitto`) comme unique bus asynchrone vers `backend/services/mqtt_worker.py`. Les protocoles **WebSocket**, **HTTP MJPEG** et **SSE** ne sont pas utilisés.
 
-=== ADR-04 — PostgreSQL + Grafana pour l'historique et l'analytique
+=== ADR-04 — PostgreSQL + Grafana comme unique tableau de bord utilisateur
 
-Problème:: Conserver un historique fiable après redémarrage (`R6`), filtrer par période (`R7`) et calculer des moyennes horaires/journalières pondérées (`R13`).
-Alternatives envisagées:: Fichiers CSV/SQLite + graphiques codés à la main vs **PostgreSQL + Grafana**.
-Décision:: Utiliser **PostgreSQL** pour la robustesse des requêtes temporelles et la concurrence, couplé à **Grafana** en lecture seule pour produire nativement les graphiques historiques et agrégations sans réinventer de moteur de visualisation.
+Problème:: Offrir à la fois des compteurs temps réel, l'état par place, les courbes historiques filtrables (`R7`) et le journal des alertes sans développer ni maintenir d'application front-end HTML/JS.
+Décision:: Stocker toutes les observations et alertes dans **PostgreSQL** et faire de **Grafana** (`localhost:3000`, rafraîchissement `5 s`) l'unique tableau de bord visuel du système.
 
-=== ADR-05 — FastAPI + Interface Web dédiée avec Auth Admin (`username` / `password`)
+=== ADR-05 — Backend FastAPI pur en 3 couches (`api/`, `services/`, `db/`) + Helpers `spot_helpers.py` & App Desktop externe
 
-Problème:: Grafana ne permet ni de dessiner des polygones sur la vidéo, ni de streamer le flux annoté vert/rouge, ni de gérer l'authentification Admin de configuration (`R1`, `R3`, `R14`).
-Décision:: Implémenter un portail Web léger servi par **FastAPI** : vue publique en lecture seule pour les conducteurs, vidéo annotée en direct + panneau Admin protégé par `username` / `password` (`R14`) pour les zones, sources vidéo et seuils.
+Problème:: Organiser proprement le code serveur tout en supprimant le code front-end HTML/JS (`frontend/`) et les états RAM (`live_state.py`), tout en gardant un moyen authentifié et simple de définir les polygones de places (`R1`).
+Décision:: Structurer `backend/` en **`api/`** (routes REST + Swagger `/docs`), **`services/`** (`security`, `mqtt_worker`, `alerts`) et **`db/`** (SQLAlchemy/PostgreSQL). Fournir les helpers headless **`vision_service/spot_helpers.py`** (1 masque par caméra + import `mask.png`) consommés par l'application desktop externe **`desktop_front_app/`**.
 
-=== ADR-06 — Resend + Notifications In-App pour les alertes
+=== ADR-06 — Resend + Journal PostgreSQL pour les alertes
 
-Problème:: Prévenir le gestionnaire immédiatement dans l'application et à distance par e-mail lors d'un épisode de saturation (`R5`, `R11`).
-Alternatives envisagées:: Serveur SMTP auto-hébergé (complexe et souvent bloqué/classé spam) vs API transactionnelle **Resend**.
-Décision:: Combiner une bannière persistée **in-app** (SSE) et l'API HTTPS **Resend** pour des e-mails fiables avec journalisation dans `alert_events`.
+Problème:: Prévenir immédiatement le gestionnaire par e-mail lors d'un épisode de saturation sans spam (`R5`, `R11`).
+Décision:: Utiliser l'API **Resend** avec maintien temporaire (`hold_seconds`) et hystérésis (`reactivation_pct`), en journalisant chaque envoi dans `alert_events` (consultable dans Grafana).
 
-=== ADR-07 — Simulation du direct par serveur de flux RTSP/HTTP, Docker Compose et CI/CD Self-Hosted
+=== ADR-07 — Vidéos `.mp4` enregistrées & conteneurisation Docker Compose (`uv`)
 
-Problème:: Valider la V2 (`R8`, `R9`, `R12`) en contexte académique sans matériel caméra permanent ni GPU Linux pour CARLA, tout en assurant une exécution reproductible sur macOS et Windows (`R18`).
-Décision:: Simuler la caméra distante V2 via un conteneur **FFmpeg / MediaMTX (RTSP/HTTP)** (remplaçable sans modification de code par une caméra IP ou CARLA), orchestrer tous les services via **Docker Compose** et automatiser tests, validation MLflow et déploiement via un **runner CI/CD self-hosted** (macOS / Windows).
+Problème:: Garantir une démonstration académique reproductible sans caméra IP physique ni simulateur GPU lourd (`TC2`, `R18`).
+Décision:: Traiter des fichiers `.mp4` locaux (`./data/videos/`) avec export optionnel d'un `.mp4` annoté (vert/rouge) pour visualisation, gérer les dépendances uniquement via `pyproject.toml`/`uv.lock` et orchestrer les services via `docker-compose.yml`.
