@@ -32,6 +32,9 @@ desktop = [
 
 [project.scripts]
 "start:app" = "desktop_front_app.main:main"
+"build:dataset" = "models_training.build_dataset:main"
+"train:cnn" = "models_training.train:main"
+"evaluate:models" = "models_training.evaluate:main"
 
 [tool.uv]
 package = true

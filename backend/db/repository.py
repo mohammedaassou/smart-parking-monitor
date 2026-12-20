@@ -23,7 +23,7 @@ class ParkingRepository:
                 id=DEFAULT_PARKING_ID,
                 name="Parking Principal",
                 source_type="mp4",
-                source_uri="/data/videos/sample.mp4",
+                source_uri="/data/videos/default/sample.mp4",
             )
             self.db.add(parking)
             self.db.flush()

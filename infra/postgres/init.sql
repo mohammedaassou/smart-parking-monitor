@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS parkings (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     source_type VARCHAR(20) NOT NULL DEFAULT 'mp4',
-    source_uri TEXT NOT NULL DEFAULT '/data/videos/sample.mp4',
+    source_uri TEXT NOT NULL DEFAULT '/data/videos/default/sample.mp4',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS admin_users (
 
 -- Seed default parking & alert rule for immediate V1/V2 startup
 INSERT INTO parkings (id, name, source_type, source_uri)
-VALUES (1, 'Parking Principal', 'mp4', '/data/videos/sample.mp4')
+VALUES (1, 'Parking Principal', 'mp4', '/data/videos/default/sample.mp4')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO alert_rules (id, parking_id, threshold_pct, hold_seconds, reactivation_pct, recipient_email, is_armed)

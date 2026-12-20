@@ -13,10 +13,7 @@ mlruns/
 mlartifacts/
 *.pt
 *.onnx
-data/videos/*.mp4
 docs/build/
 backend/reports/
-data_/
-clf-data.zip
 models_training/dataset/
 models_training/artifacts/
