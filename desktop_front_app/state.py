@@ -85,7 +85,7 @@ def append_spot_rect(
 class AppState:
     """Thread-safe container shared between Draw Spots and Live Occupancy sections."""
 
-    video_path: Path = field(default_factory=lambda: Path("data/videos/sample.mp4"))
+    video_path: Path = field(default_factory=lambda: Path("data/videos/default/sample.mp4"))
     active_section: SectionName = "live"
     session_id: uuid.UUID = field(default_factory=uuid.uuid4)
 

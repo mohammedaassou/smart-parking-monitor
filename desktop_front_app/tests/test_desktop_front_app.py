@@ -401,3 +401,27 @@ def test_inference_service_mqtt_snapshot_throttle():
     service._last_mqtt_publish -= 2.5
     assert service.run_once() is True
     assert published == ["P-01", "P-01"]
+
+
+def test_load_for_video_auto_seeds_empty_backend_with_active_jwt(tmp_path: Path):
+    video = _make_sample_video(tmp_path / "lot.mp4")
+    (tmp_path / "spots.json").write_text(
+        json.dumps({"spots": [{"spot_id": "P-01", "polygon": [[0, 0], [20, 0], [20, 20], [0, 20]]}]}),
+        encoding="utf-8",
+    )
+    pushed: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/spots" and request.method == "GET":
+            return httpx.Response(200, json=[])
+        if request.url.path == "/api/spots" and request.method == "PUT":
+            assert request.headers.get("Authorization") == "Bearer jwt-first-run"
+            pushed.extend(json.loads(request.content.decode("utf-8"))["spots"])
+            return httpx.Response(200, json=pushed)
+        return httpx.Response(404)
+
+    state = AppState(video_path=video, auth_token="jwt-first-run")
+    spots_io = SpotsIOService(VisionSettings(backend_api_url="http://backend:8000"), state)
+    loaded = spots_io.load_for_video(video, http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert [s["spot_id"] for s in loaded] == ["P-01"]
+    assert [s["spot_id"] for s in pushed] == ["P-01"]

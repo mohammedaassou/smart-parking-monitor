@@ -10,7 +10,6 @@ from desktop_front_app.services.auth_client import AuthSession
 from desktop_front_app.services.settings_client import AlertSettings
 from vision_service.config import VisionSettings
 
-
 ORIGINAL_RULE = AlertSettings("operator@example.org", 90, 10, 80)
 SESSION = AuthSession(access_token="admin-token", username="admin", role="admin")
 

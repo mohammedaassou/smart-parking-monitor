@@ -5,8 +5,11 @@ from threading import Thread
 
 import customtkinter as ctk
 
-from desktop_front_app.services.settings_client import AlertSettings, SettingsClient, SettingsError
-
+from desktop_front_app.services.settings_client import (
+    AlertSettings,
+    SettingsClient,
+    SettingsError,
+)
 
 _FIELDS = {
     "recipient_email": "Recipient email",

@@ -4,8 +4,11 @@ import json
 import httpx
 import pytest
 
-from desktop_front_app.services.settings_client import AlertSettings, SettingsClient, SettingsError
-
+from desktop_front_app.services.settings_client import (
+    AlertSettings,
+    SettingsClient,
+    SettingsError,
+)
 
 SAVED_SETTINGS = {
     "parking_name": "North lot",

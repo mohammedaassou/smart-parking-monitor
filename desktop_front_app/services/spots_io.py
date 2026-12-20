@@ -45,9 +45,19 @@ class SpotsIOService:
         self.cfg = cfg
         self.state = state
 
-    def load_for_video(self, video_path: Path) -> list[dict]:
-        """Load spots from FastAPI backend with fallback to local `spots.json`."""
-        zones = load_initial_spots(self.cfg.backend_api_url, video_path)
+    def load_for_video(self, video_path: Path, http_client: Any = None) -> list[dict]:
+        """Load spots from FastAPI, seeding PostgreSQL from local files if DB is empty on first run."""
+        with self.state.lock:
+            token = self.state.auth_token
+        zones = load_spot_zones(
+            self.cfg.backend_api_url,
+            fallback_dir=video_path.parent,
+            http_client=http_client,
+            token=token,
+            username=self.cfg.admin_username,
+            password=self.cfg.admin_password,
+            sync_if_empty=True,
+        )
         spots = [{"spot_id": z.spot_id, "polygon": z.polygon} for z in zones]
         with self.state.lock:
             self.state.spots = spots

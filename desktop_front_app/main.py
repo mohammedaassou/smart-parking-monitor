@@ -8,7 +8,12 @@ from tkinter import filedialog
 import customtkinter as ctk
 
 from desktop_front_app.components import Navbar
-from desktop_front_app.sections import DrawSection, LiveSection, LoginSection, SettingsSection
+from desktop_front_app.sections import (
+    DrawSection,
+    LiveSection,
+    LoginSection,
+    SettingsSection,
+)
 from desktop_front_app.services.auth_client import AuthSession
 from desktop_front_app.services.inference import LiveInferenceService
 from desktop_front_app.services.playback import VideoPlaybackService, parse_speed_label
@@ -214,7 +219,7 @@ class ParkingDesktopApp:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI options so users can launch directly onto any test MP4 and speed."""
     parser = argparse.ArgumentParser(description="Smart Parking Desktop Monitor (CustomTkinter)")
-    parser.add_argument("--video", default="data/videos/sample.mp4", help="Initial MP4 video path")
+    parser.add_argument("--video", default="data/videos/default/sample.mp4", help="Initial MP4 video path")
     parser.add_argument("--speed", type=parse_speed_label, default=1.0, help="Playback speed (e.g. 1x, 2x)")
     return parser.parse_args(argv)
 
