@@ -1,4 +1,4 @@
-"""Unified SpotPredictor interface using YOLOv8 + IoU occupancy matching (R2, R15)."""
+"""Unified SpotPredictor contract, YOLOv8 + IoU predictor, and spot crop helper (R2, R15)."""
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -235,3 +235,16 @@ class YOLOPredictor:
     def predict(self, frame: np.ndarray, spots: list[SpotZone]) -> list[SpotPrediction]:
         self.last_detections = self.detect_vehicles(frame)
         return self.matcher.match(spots, self.last_detections)
+
+
+def crop_spot_bgr(frame: np.ndarray, polygon: list[list[float]]) -> np.ndarray | None:
+    """Crop a clamped BGR bounding rectangle around one spot polygon, or None if empty."""
+    if not polygon:
+        return None
+    height, width = frame.shape[:2]
+    xs, ys = zip(*polygon)
+    x1, x2 = max(0, round(min(xs))), min(width, round(max(xs)))
+    y1, y2 = max(0, round(min(ys))), min(height, round(max(ys)))
+    if x1 >= x2 or y1 >= y2:
+        return None
+    return frame[y1:y2, x1:x2]

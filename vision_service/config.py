@@ -31,7 +31,7 @@ class VisionSettings(BaseSettings):
     mqtt_topic_prefix: str = "parking"
 
     mlflow_tracking_uri: str = "http://localhost:5001"
-    mlflow_model_name: str = "parking-yolo"
+    mlflow_model_name: str = "parking-models"
     mlflow_model_alias: str = "champion"
 
 

@@ -104,7 +104,7 @@ Les objectifs de qualité mesurables suivants (`R15`–`R18`) guident les choix 
 
 | R15
 | **Précision & Évaluation DL**
-| Évaluer nos variantes `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` / `yolov8n.pt` via `models_training/evaluate.py`) sur un jeu de test vérifié (`models_training/dataset.py`) dans **MLflow** ; le modèle `@champion` doit viser **F1-score ≥ 0,90** sur `occupied` (avec Precision, Recall et matrice de confusion).
+| Évaluer nos variantes `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` / `yolov8n.pt` via `models_training/evaluate.py`) sur un jeu de test vérifié (`models_training/build_dataset.py`) dans **MLflow** ; le modèle `@champion` doit viser **F1-score ≥ 0,90** sur `occupied` (avec Precision, Recall et matrice de confusion).
 | V1
 
 | R16

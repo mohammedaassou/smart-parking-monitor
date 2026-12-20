@@ -6,8 +6,10 @@ Cette section décrit les deux workflows d'exécution : la **chaîne Deep Learni
 === Scénario 1 — Évaluation Deep Learning hors-ligne (`models_training` -> MLflow)
 
 1. **Définition du masque caméra :** l'administrateur se connecte dans `desktop_front_app/` (`Draw Spots`) pour dessiner sur la 1ʳᵉ image ou importer un masque `mask.png` existant via `spot_helpers.py` (`1 masque par vue caméra`).
-2. **Préparation du manifeste (`dataset.py` / `dataset/build_dataset.py`) :** des trames représentatives d'une vidéo `.mp4` et son masque sont échantillonnées dans `manifest.json` (`build_test_manifest`, avec vérification visuelle des `review_*.jpg` pour garantir un jeu de test fiable `TC4`). Optionnellement, `build_dataset_from_video` extrait des vignettes `empty/` et `not_empty/`.
-3. **Benchmark `YOLOPredictor` (`evaluate.py`) :** `evaluate_manifest` évalue `YOLOPredictor` (`yolov8n-obb.pt` en vue aérienne ou `yolov8n.pt` en CCTV) sur `manifest.json` via `SpotPredictor.predict(frame, spots)`.
+2. **Préparation du jeu d'évaluation (`build_dataset.py`) :** des trames représentatives d'une vidéo `.mp4` et son masque (`mask.png`) ou `spots.json` sont échantillonnées dans `frames/`, avec découpe des vignettes `empty/` et `not_empty/` et génération de `manifest.json` (`build_dataset`, avec vérification visuelle des `review_*.jpg` pour garantir un jeu de test fiable `TC4`).
+3. **Entraînement & Benchmark (`train.py` -> `evaluate.py`) :**
+   * Optionnellement, `train.py` entraîne `ParkingCNN` sur les vignettes `empty/` et `not_empty/` (`models_training/artifacts/parking_cnn_best.pt`).
+   * `evaluate_manifest` évalue soit `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt`), soit `CNNPredictor` (`--predictor cnn`) sur le **même** `manifest.json` via `SpotPredictor.predict(frame, spots)`.
 4. **Promotion MLflow (`R15`) :** les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont journalisées dans **MLflow** (`localhost:5001`). Le meilleur modèle atteignant `F1 ≥ 0,90` téléverse ses poids `.pt` et reçoit l'alias **`@champion`**.
 
 === Scénario 2 — Exécution nominale : Vidéo enregistrée, Stockage, Alerte e-mail et Grafana
@@ -18,7 +20,7 @@ Ce scénario illustre le traitement d'un parking de 10 places (`P-01` à `P-10`)
 image::6_1_nominal_flow.png[Scénario nominal, width=100%]
 
 1. **Configuration (Admin via `/docs`) :** l'administrateur se connecte (`POST /auth/login`, `R14`), enregistre les 10 places (`PUT /api/spots`, `R1`) et configure le seuil à `90 %` + e-mail destinataire (`PUT /api/settings`, sauvegardés dans PostgreSQL).
-2. **Inférence `@champion` (`vision-service` ou `start:app`) :** au démarrage, `registry.py` charge **`@champion`** (`YOLOPredictor`) depuis MLflow. `capture.py` lit la vidéo `.mp4`, `predictors.py` détermine l'état de chaque place (`R2`) et `annotator.py` écrit optionnellement la vidéo `.mp4` annotée (vert/rouge, `R3`).
+2. **Inférence `@champion` (`vision-service` ou `start:app`) :** au démarrage, `registry.py` charge **`@champion`** (`YOLOPredictor` depuis `predictors.py` ou `CNNPredictor` depuis `cnn_predictor.py`) depuis MLflow. `capture.py` lit la vidéo `.mp4`, détermine l'état de chaque place (`R2`) et `annotator.py` écrit optionnellement la vidéo `.mp4` annotée (vert/rouge, `R3`).
 3. **Diffusion MQTT (`R4`) :** pour chaque place observée, `publisher.py` publie `{spot_id: "P-09", state: "occupied", video_time_sec, observed_at, session_id}` sur **Mosquitto**.
 4. **Persistance & Alerte (`backend`) :** `MQTTConsumerWorker` enregistre l'observation dans **PostgreSQL** (`R6`). Le taux atteignant `90 %` (9 occupées sur 10), `AlertEngine` déclenche **1 e-mail via Resend** et journalise l'événement dans `alert_events` (`R5`, `R11` : aucune répétition tant que le taux ne repasse pas sous `reactivation_pct`).
 5. **Consultation dans Grafana (`localhost:3000`) :** le tableau de bord Grafana (rafraîchissement `5 s`) affiche la jauge `90 %`, le détail des 10 places, l'évolution historique sur la période choisie (`R7`) et l'historique des alertes envoyées.

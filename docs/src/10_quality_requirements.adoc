@@ -16,7 +16,7 @@ image::10_1_quality_tree.png[Arbre de qualité, width=100%]
 
 | `R15`
 | **Précision & Évaluation DL**
-| Préparer un manifeste annoté vérifié (`models_training/dataset.py`) et évaluer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt` + `IoU` via `models_training/evaluate.py`, `TC4`) dans **MLflow**.
+| Préparer un manifeste annoté vérifié (`models_training/build_dataset.py`) et évaluer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt` + `IoU` via `models_training/evaluate.py`, `TC4`) dans **MLflow**.
 | **F1-score ≥ 0,90** sur `occupied` pour le modèle promu `@champion`, avec `Precision`, `Recall` et `confusion_matrix.png` archivés dans MLflow.
 
 | `R16`

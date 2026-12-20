@@ -16,7 +16,7 @@ predict(frame, spots) -> [{spot_id, state ("occupied" | "vacant"), confidence}]
 
 === 2. Boucle MLOps complète via MLflow (`R15`)
 
-* Le module hors-ligne `models_training/` génère les manifestes d'évaluation depuis une vidéo + un masque (`dataset.py`), évalue les modèles YOLO sur le **même jeu de test** (`evaluate.py`) et enregistre toutes les expériences dans **MLflow** (`Precision`, `Recall`, `F1-score`, `confusion_matrix.png`).
+* Le module hors-ligne `models_training/` génère les trames, vignettes (`empty/` / `not_empty/`) et manifestes d'évaluation depuis une vidéo + un masque ou `spots.json` (`build_dataset.py`), évalue les modèles YOLO sur le **même jeu de test** (`evaluate.py`) et enregistre toutes les expériences dans **MLflow** (`Precision`, `Recall`, `F1-score`, `confusion_matrix.png`).
 * Seul un modèle franchissant la porte qualité **`F1 ≥ 0,90`** est promu **`@champion`** dans le **MLflow Model Registry** (stocké localement via `--serve-artifacts` dans le volume Docker `mlflow_data`).
 * Au démarrage, `vision-service` télécharge automatiquement le modèle **`@champion`** depuis MLflow.
 

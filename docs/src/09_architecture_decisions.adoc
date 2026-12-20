@@ -3,13 +3,13 @@
 
 Cette section justifie les choix techniques retenus face aux exigences `R1`–`R18` et aux contraintes de simplicité (`OC1`).
 
-=== ADR-01 — Prédicteur unique `YOLOPredictor` (`YOLOv8 + IoU`)
+=== ADR-01 — Contrat unifié `SpotPredictor` (`YOLOPredictor` par défaut + `CNNPredictor` léger)
 
-Problème:: Identifier l'état `occupied` / `vacant` de chaque place (`R2`, `R15` `F1 ≥ 0,90`) avec le minimum de code possible tout en supportant des angles aériens et CCTV sans réentraînement à chaque changement de place.
+Problème:: Identifier l'état `occupied` / `vacant` de chaque place (`R2`, `R15` `F1 ≥ 0,90`) avec le minimum de code possible tout en permettant de comparer YOLO + IoU et un classifieur CNN léger sur le même jeu de test `manifest.json`.
 Alternatives envisagées::
-1. Entraîner et maintenir 3 classifieurs CNN PyTorch sur vignettes (`SimpleParkingCNN`, `MobileNetV3`, `ResNet-18`) en plus de YOLO.
-2. **Utiliser exclusivement `YOLOPredictor` (`YOLOv8 + ZoneIoUMatcher`) derrière le contrat `SpotPredictor`.**
-Décision:: Adopter **`YOLOPredictor` (`YOLO + IoU`)** comme unique implémentation : `yolov8n-obb.pt` pour les vues aériennes et `yolov8n.pt` pour les caméras CCTV inclinées, évalués dans `models_training/` et promus `@champion` dans MLflow (`R15`).
+1. Maintenir 3 lourds backbones CNN séparés (`SimpleParkingCNN`, `MobileNetV3`, `ResNet-18`) dans un module `ml_pipeline/` distinct.
+2. **Unifier `YOLOPredictor` (`YOLOv8 + ZoneIoUMatcher`, défaut production) et un unique `CNNPredictor` léger (`ParkingCNN` entraîné via `models_training/train.py`) derrière `SpotPredictor`.**
+Décision:: Adopter **`YOLOPredictor`** par défaut et **`CNNPredictor`** en option légère sur vignettes (`empty/` vs `not_empty/`), tous deux évalués sur le même `manifest.json` dans `models_training/evaluate.py` (`--predictor yolo|cnn`) et promus `@champion` dans MLflow (`R15`).
 
 === ADR-02 — MLflow Tracking & Registry avec `--serve-artifacts`
 

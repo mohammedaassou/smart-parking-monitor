@@ -504,7 +504,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </li>
 <li><a href="#section-architecture-decisions">9. Décisions d&#8217;Architecture (ADR)</a>
 <ul class="sectlevel2">
-<li><a href="#_adr_01_prédicteur_unique_yolopredictor_yolov8_iou">9.1. ADR-01 — Prédicteur unique <code>YOLOPredictor</code> (<code>YOLOv8 + IoU</code>)</a></li>
+<li><a href="#_adr_01_contrat_unifié_spotpredictor_yolopredictor_par_défaut_cnnpredictor_léger">9.1. ADR-01 — Contrat unifié <code>SpotPredictor</code> (<code>YOLOPredictor</code> par défaut + <code>CNNPredictor</code> léger)</a></li>
 <li><a href="#_adr_02_mlflow_tracking_registry_avec_serve_artifacts">9.2. ADR-02 — MLflow Tracking &amp; Registry avec <code>--serve-artifacts</code></a></li>
 <li><a href="#_adr_03_mqtt_comme_unique_bus_dévénements_backend">9.3. ADR-03 — MQTT comme unique bus d&#8217;événements backend</a></li>
 <li><a href="#_adr_04_postgresql_grafana_comme_unique_tableau_de_bord_utilisateur">9.4. ADR-04 — PostgreSQL + Grafana comme unique tableau de bord utilisateur</a></li>
@@ -698,7 +698,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">R15</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Précision &amp; Évaluation DL</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Évaluer nos variantes <code>YOLOPredictor</code> (<strong>YOLOv8 + IoU</strong> : <code>yolov8n-obb.pt</code> / <code>yolov8n.pt</code> via <code>models_training/evaluate.py</code>) sur un jeu de test vérifié (<code>models_training/dataset.py</code>) dans <strong>MLflow</strong> ; le modèle <code>@champion</code> doit viser <strong>F1-score ≥ 0,90</strong> sur <code>occupied</code> (avec Precision, Recall et matrice de confusion).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Évaluer nos variantes <code>YOLOPredictor</code> (<strong>YOLOv8 + IoU</strong> : <code>yolov8n-obb.pt</code> / <code>yolov8n.pt</code> via <code>models_training/evaluate.py</code>) sur un jeu de test vérifié (<code>models_training/build_dataset.py</code>) dans <strong>MLflow</strong> ; le modèle <code>@champion</code> doit viser <strong>F1-score ≥ 0,90</strong> sur <code>occupied</code> (avec Precision, Recall et matrice de confusion).</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">V1</p></td>
 </tr>
 <tr>
@@ -803,7 +803,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>TC4</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Jeu d&#8217;évaluation indépendant par vidéo</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Les manifestes d&#8217;évaluation générés par <code>models_training/dataset.py</code> (<code>R15</code>) sont vérifiés visuellement (<code>review_*.jpg</code>) et issus de séquences vidéo distinctes des réglages initiaux afin d&#8217;éviter toute surévaluation.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Les manifestes d&#8217;évaluation générés par <code>models_training/build_dataset.py</code> (<code>R15</code>) sont vérifiés visuellement (<code>review_*.jpg</code>) et issus de séquences vidéo distinctes des réglages initiaux afin d&#8217;éviter toute surévaluation.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">TC5</p></td>
@@ -1016,7 +1016,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="ulist">
 <ul>
 <li>
-<p>Le module hors-ligne <code>models_training/</code> génère les manifestes d&#8217;évaluation depuis une vidéo + un masque (<code>dataset.py</code>), évalue les modèles YOLO sur le <strong>même jeu de test</strong> (<code>evaluate.py</code>) et enregistre toutes les expériences dans <strong>MLflow</strong> (<code>Precision</code>, <code>Recall</code>, <code>F1-score</code>, <code>confusion_matrix.png</code>).</p>
+<p>Le module hors-ligne <code>models_training/</code> génère les trames, vignettes (<code>empty/</code> / <code>not_empty/</code>) et manifestes d&#8217;évaluation depuis une vidéo + un masque ou <code>spots.json</code> (<code>build_dataset.py</code>), évalue les modèles YOLO sur le <strong>même jeu de test</strong> (<code>evaluate.py</code>) et enregistre toutes les expériences dans <strong>MLflow</strong> (<code>Precision</code>, <code>Recall</code>, <code>F1-score</code>, <code>confusion_matrix.png</code>).</p>
 </li>
 <li>
 <p>Seul un modèle franchissant la porte qualité <strong><code>F1 ≥ 0,90</code></strong> est promu <strong><code>@champion</code></strong> dans le <strong>MLflow Model Registry</strong> (stocké localement via <code>--serve-artifacts</code> dans le volume Docker <code>mlflow_data</code>).</p>
@@ -1134,7 +1134,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>models-training</strong> (<code>models_training/</code>)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Pipeline hors-ligne léger : génère <code>manifest.json</code> depuis vidéo + masque (<code>dataset.py</code>), benchmark <code>YOLOPredictor</code> sur jeu de test et promeut <strong><code>@champion</code></strong> dans MLflow si <code>F1 ≥ 0,90</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pipeline hors-ligne léger : génère <code>frames/</code>, vignettes (<code>empty/</code>, <code>not_empty/</code>) et <code>manifest.json</code> depuis vidéo + masque ou <code>spots.json</code> (<code>build_dataset.py</code>), benchmark <code>YOLOPredictor</code> sur jeu de test et promeut <strong><code>@champion</code></strong> dans MLflow si <code>F1 ≥ 0,90</code>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>R15</code></p></td>
 </tr>
 <tr>
@@ -1198,22 +1198,22 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataset.py</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Échantillonne les trames d&#8217;une vidéo <code>.mp4</code> + <code>mask.png</code> pour créer <code>manifest.json</code> (<code>build_test_manifest</code>).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : <code>.mp4</code> + <code>mask.png</code><br>
-Sortie : trames + <code>manifest.json</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>build_dataset.py</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Échantillonne les trames d&#8217;une vidéo <code>.mp4</code> avec <code>mask.png</code> ou <code>spots.json</code> pour produire <code>frames/</code>, les vignettes de places (<code>empty/</code> / <code>not_empty/</code>) et <code>manifest.json</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : <code>.mp4</code> + <code>mask.png</code> / <code>spots.json</code><br>
+Sortie : <code>frames/</code>, <code>empty/</code>, <code>not_empty/</code>, <code>manifest.json</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>train.py</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Entraîne le classifieur léger <code>ParkingCNN</code> sur les vignettes <code>empty/</code> et <code>not_empty/</code> et sauvegarde le meilleur checkpoint <code>.pt</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : <code>empty/</code> + <code>not_empty/</code><br>
+Sortie : <code>parking_cnn_best.pt</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>evaluate.py</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Évalue <code>YOLOPredictor</code> sur <code>manifest.json</code>, calcule <code>Precision</code>, <code>Recall</code>, <code>F1-score</code>, génère <code>confusion_matrix.png</code> et promeut <strong><code>@champion</code></strong> si <code>F1 ≥ 0,90</code> (<code>R15</code>).</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : poids YOLO <code>.pt</code> + <code>manifest.json</code><br>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Évalue <code>YOLOPredictor</code> ou <code>CNNPredictor</code> (<code>--predictor yolo|cnn</code>) sur <code>manifest.json</code>, calcule <code>Precision</code>, <code>Recall</code>, <code>F1-score</code>, génère <code>confusion_matrix.png</code> et promeut <strong><code>@champion</code></strong> si <code>F1 ≥ 0,90</code> (<code>R15</code>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : poids <code>.pt</code> + <code>manifest.json</code><br>
 Sortie : run MLflow + tag <code>@champion</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>dataset/build_dataset.py</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Découpe les vignettes de chaque place (<code>empty/</code> et <code>not_empty/</code>) à partir d&#8217;une vidéo et de <code>spots.json</code> pour constituer un jeu d&#8217;images par place.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : <code>.mp4</code> + <code>spots.json</code><br>
-Sortie : vignettes triées par classe</p></td>
 </tr>
 </tbody>
 </table>
@@ -1248,7 +1248,13 @@ Sortie : instance <code>YOLOPredictor</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>predictors.py</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Implémente <code>SpotPredictor</code> / <code>YOLOPredictor</code> (détection véhicules <code>YOLOv8</code> + appariement <code>ZoneIoUMatcher</code>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implémente <code>SpotPredictor</code> avec <code>YOLOPredictor</code> (<code>YOLOv8</code> + <code>ZoneIoUMatcher</code>) et le découpage de vignettes <code>crop_spot_bgr</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : trame RGB + liste <code>SpotZone</code><br>
+Sortie : liste <code>SpotPrediction</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>cnn_predictor.py</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implémente <code>CNNPredictor</code> et le réseau partagé <code>ParkingCNN</code> (<code>build_parking_cnn</code> / <code>preprocess_crop_rgb</code>) sur vignettes découpées.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Entrée : trame RGB + liste <code>SpotZone</code><br>
 Sortie : liste <code>SpotPrediction</code></p></td>
 </tr>
@@ -1368,7 +1374,7 @@ Sortie : messages MQTT (QoS 1)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>components/</code> (<code>navbar.py</code>, <code>model_controls.py</code>, <code>status_pills.py</code>)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Barre de navigation, contrôles de lecture (<code>Play</code>/<code>Pause</code>, vitesse <code>0.5x</code>–<code>2x</code>, <code>Auto-Restart</code>, bascule MQTT, badge lecture seule <code>Model: parking-yolo@champion</code>) et compteurs live.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Barre de navigation, contrôles de lecture (<code>Play</code>/<code>Pause</code>, vitesse <code>0.5x</code>–<code>2x</code>, <code>Auto-Restart</code>, bascule MQTT, badge lecture seule <code>Model: parking-models@champion</code>) et compteurs live.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Composants UI réutilisables</p></td>
 </tr>
 <tr>
@@ -1396,10 +1402,20 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <p><strong>Définition du masque caméra :</strong> l&#8217;administrateur se connecte dans <code>desktop_front_app/</code> (<code>Draw Spots</code>) pour dessiner sur la 1ʳᵉ image ou importer un masque <code>mask.png</code> existant via <code>spot_helpers.py</code> (<code>1 masque par vue caméra</code>).</p>
 </li>
 <li>
-<p><strong>Préparation du manifeste (<code>dataset.py</code> / <code>dataset/build_dataset.py</code>) :</strong> des trames représentatives d&#8217;une vidéo <code>.mp4</code> et son masque sont échantillonnées dans <code>manifest.json</code> (<code>build_test_manifest</code>, avec vérification visuelle des <code>review_*.jpg</code> pour garantir un jeu de test fiable <code>TC4</code>). Optionnellement, <code>build_dataset_from_video</code> extrait des vignettes <code>empty/</code> et <code>not_empty/</code>.</p>
+<p><strong>Préparation du jeu d&#8217;évaluation (<code>build_dataset.py</code>) :</strong> des trames représentatives d&#8217;une vidéo <code>.mp4</code> et son masque (<code>mask.png</code>) ou <code>spots.json</code> sont échantillonnées dans <code>frames/</code>, avec découpe des vignettes <code>empty/</code> et <code>not_empty/</code> et génération de <code>manifest.json</code> (<code>build_dataset</code>, avec vérification visuelle des <code>review_*.jpg</code> pour garantir un jeu de test fiable <code>TC4</code>).</p>
 </li>
 <li>
-<p><strong>Benchmark <code>YOLOPredictor</code> (<code>evaluate.py</code>) :</strong> <code>evaluate_manifest</code> évalue <code>YOLOPredictor</code> (<code>yolov8n-obb.pt</code> en vue aérienne ou <code>yolov8n.pt</code> en CCTV) sur <code>manifest.json</code> via <code>SpotPredictor.predict(frame, spots)</code>.</p>
+<p><strong>Entraînement &amp; Benchmark (<code>train.py</code> &#8594; <code>evaluate.py</code>) :</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p>Optionnellement, <code>train.py</code> entraîne <code>ParkingCNN</code> sur les vignettes <code>empty/</code> et <code>not_empty/</code> (<code>models_training/artifacts/parking_cnn_best.pt</code>).</p>
+</li>
+<li>
+<p><code>evaluate_manifest</code> évalue soit <code>YOLOPredictor</code> (<code>yolov8n-obb.pt</code> / <code>yolov8n.pt</code>), soit <code>CNNPredictor</code> (<code>--predictor cnn</code>) sur le <strong>même</strong> <code>manifest.json</code> via <code>SpotPredictor.predict(frame, spots)</code>.</p>
+</li>
+</ul>
+</div>
 </li>
 <li>
 <p><strong>Promotion MLflow (<code>R15</code>) :</strong> les métriques (<code>Precision</code>, <code>Recall</code>, <code>F1-score</code>) et <code>confusion_matrix.png</code> sont journalisées dans <strong>MLflow</strong> (<code>localhost:5001</code>). Le meilleur modèle atteignant <code>F1 ≥ 0,90</code> téléverse ses poids <code>.pt</code> et reçoit l&#8217;alias <strong><code>@champion</code></strong>.</p>
@@ -1424,7 +1440,7 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <p><strong>Configuration (Admin via <code>/docs</code>) :</strong> l&#8217;administrateur se connecte (<code>POST /auth/login</code>, <code>R14</code>), enregistre les 10 places (<code>PUT /api/spots</code>, <code>R1</code>) et configure le seuil à <code>90 %</code> + e-mail destinataire (<code>PUT /api/settings</code>, sauvegardés dans PostgreSQL).</p>
 </li>
 <li>
-<p><strong>Inférence <code>@champion</code> (<code>vision-service</code> ou <code>start:app</code>) :</strong> au démarrage, <code>registry.py</code> charge <strong><code>@champion</code></strong> (<code>YOLOPredictor</code>) depuis MLflow. <code>capture.py</code> lit la vidéo <code>.mp4</code>, <code>predictors.py</code> détermine l&#8217;état de chaque place (<code>R2</code>) et <code>annotator.py</code> écrit optionnellement la vidéo <code>.mp4</code> annotée (vert/rouge, <code>R3</code>).</p>
+<p><strong>Inférence <code>@champion</code> (<code>vision-service</code> ou <code>start:app</code>) :</strong> au démarrage, <code>registry.py</code> charge <strong><code>@champion</code></strong> (<code>YOLOPredictor</code> depuis <code>predictors.py</code> ou <code>CNNPredictor</code> depuis <code>cnn_predictor.py</code>) depuis MLflow. <code>capture.py</code> lit la vidéo <code>.mp4</code>, détermine l&#8217;état de chaque place (<code>R2</code>) et <code>annotator.py</code> écrit optionnellement la vidéo <code>.mp4</code> annotée (vert/rouge, <code>R3</code>).</p>
 </li>
 <li>
 <p><strong>Diffusion MQTT (<code>R4</code>) :</strong> pour chaque place observée, <code>publisher.py</code> publie <code>{spot_id: "P-09", state: "occupied", video_time_sec, observed_at, session_id}</code> sur <strong>Mosquitto</strong>.</p>
@@ -1518,7 +1534,7 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <div class="ulist">
 <ul>
 <li>
-<p><strong><code>models_training</code> (<code>dataset.py</code>, <code>evaluate.py</code>) :</strong> s&#8217;exécute directement via <code>uv run python -m models_training&#8230;&#8203;</code> sur l&#8217;hôte pour préparer les manifestes de test, évaluer <code>YOLOPredictor</code> et pousser les runs/modèles <code>@champion</code> vers <code><a href="http://localhost:5001" class="bare">http://localhost:5001</a></code>.</p>
+<p><strong><code>models_training</code> (<code>build_dataset.py</code>, <code>train.py</code>, <code>evaluate.py</code>) :</strong> s&#8217;exécute directement via <code>uv run python -m models_training&#8230;&#8203;</code> sur l&#8217;hôte pour générer <code>frames/</code>, les vignettes <code>empty/</code> / <code>not_empty/</code> et <code>manifest.json</code>, entraîner <code>ParkingCNN</code>, évaluer <code>YOLOPredictor</code> ou <code>CNNPredictor</code> et pousser les runs/modèles <code>@champion</code> vers <code><a href="http://localhost:5001" class="bare">http://localhost:5001</a></code>.</p>
 </li>
 <li>
 <p><strong><code>desktop_front_app/</code> &amp; <code>vision_service.spot_helpers</code> :</strong> application desktop externe CustomTkinter (<code>uv run --no-sync start:app</code> ou <code>uv run start:app</code>, écran login + sections <code>Draw Spots</code> &amp; <code>Live Occupancy</code>, consommant uniquement <code>@champion</code> via <code>registry.py</code>) et utilitaire CLI headless (<code>uv run python -m vision_service.spot_helpers --load-mask &#8230;&#8203;</code>) exécutés localement sur la machine hôte. Lors de l&#8217;utilisation de <code>start:app</code>, seuls les 5 services Docker principaux (<code>docker compose up -d postgres mosquitto mlflow grafana backend-api</code>) doivent tourner afin que <code>vision-service</code> ne publie pas d&#8217;observations concurrentes sur MQTT ; le démarrage complet (<code>docker compose up -d</code>) reste dédié au mode headless sans interface desktop. Aucun code UI frontend n&#8217;est embarqué dans le conteneur <code>vision-service</code>.</p>
@@ -1606,7 +1622,7 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <p><strong>Un masque par vue caméra (<code>TC1</code>) :</strong> toutes les vidéos issues d&#8217;un même angle fixe (matin, nuit, pluie) partagent le même <code>mask.png</code> / <code>spots.json</code>. Un nouveau masque n&#8217;est créé (<code>desktop_front_app</code> <code>Draw Spots</code> ou <code>spot_helpers.py</code>) que pour une nouvelle caméra.</p>
 </li>
 <li>
-<p><strong>Évaluation sous <code>YOLOPredictor</code> :</strong> <code>dataset.py</code> prépare <code>manifest.json</code> depuis une vidéo + masque, et <code>evaluate.py</code> mesure <code>YOLOPredictor</code> (<code>yolov8n.pt</code> / <code>yolov8n-obb.pt</code> + <code>IoU</code>) sur le même jeu de test.</p>
+<p><strong>Évaluation sous <code>YOLOPredictor</code> :</strong> <code>build_dataset.py</code> prépare <code>frames/</code>, vignettes (<code>empty/</code>, <code>not_empty/</code>) et <code>manifest.json</code> depuis une vidéo + masque ou <code>spots.json</code>, et <code>evaluate.py</code> mesure <code>YOLOPredictor</code> (<code>yolov8n.pt</code> / <code>yolov8n-obb.pt</code> + <code>IoU</code>) sur le même jeu de test.</p>
 </li>
 <li>
 <p><strong>Stockage MLflow &amp; Promotion <code>@champion</code> (<code>R15</code>) :</strong></p>
@@ -1652,29 +1668,29 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <p>Cette section justifie les choix techniques retenus face aux exigences <code>R1</code>–<code>R18</code> et aux contraintes de simplicité (<code>OC1</code>).</p>
 </div>
 <div class="sect2">
-<h3 id="_adr_01_prédicteur_unique_yolopredictor_yolov8_iou">9.1. ADR-01 — Prédicteur unique <code>YOLOPredictor</code> (<code>YOLOv8 + IoU</code>)</h3>
+<h3 id="_adr_01_contrat_unifié_spotpredictor_yolopredictor_par_défaut_cnnpredictor_léger">9.1. ADR-01 — Contrat unifié <code>SpotPredictor</code> (<code>YOLOPredictor</code> par défaut + <code>CNNPredictor</code> léger)</h3>
 <div class="dlist">
 <dl>
 <dt class="hdlist1">Problème</dt>
 <dd>
-<p>Identifier l&#8217;état <code>occupied</code> / <code>vacant</code> de chaque place (<code>R2</code>, <code>R15</code> <code>F1 ≥ 0,90</code>) avec le minimum de code possible tout en supportant des angles aériens et CCTV sans réentraînement à chaque changement de place.</p>
+<p>Identifier l&#8217;état <code>occupied</code> / <code>vacant</code> de chaque place (<code>R2</code>, <code>R15</code> <code>F1 ≥ 0,90</code>) avec le minimum de code possible tout en permettant de comparer YOLO + IoU et un classifieur CNN léger sur le même jeu de test <code>manifest.json</code>.</p>
 </dd>
 <dt class="hdlist1">Alternatives envisagées</dt>
 <dd>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p>Entraîner et maintenir 3 classifieurs CNN PyTorch sur vignettes (<code>SimpleParkingCNN</code>, <code>MobileNetV3</code>, <code>ResNet-18</code>) en plus de YOLO.</p>
+<p>Maintenir 3 lourds backbones CNN séparés (<code>SimpleParkingCNN</code>, <code>MobileNetV3</code>, <code>ResNet-18</code>) dans un module <code>ml_pipeline/</code> distinct.</p>
 </li>
 <li>
-<p><strong>Utiliser exclusivement <code>YOLOPredictor</code> (<code>YOLOv8 + ZoneIoUMatcher</code>) derrière le contrat <code>SpotPredictor</code>.</strong></p>
+<p><strong>Unifier <code>YOLOPredictor</code> (<code>YOLOv8 + ZoneIoUMatcher</code>, défaut production) et un unique <code>CNNPredictor</code> léger (<code>ParkingCNN</code> entraîné via <code>models_training/train.py</code>) derrière <code>SpotPredictor</code>.</strong></p>
 </li>
 </ol>
 </div>
 </dd>
 <dt class="hdlist1">Décision</dt>
 <dd>
-<p>Adopter <strong><code>YOLOPredictor</code> (<code>YOLO + IoU</code>)</strong> comme unique implémentation : <code>yolov8n-obb.pt</code> pour les vues aériennes et <code>yolov8n.pt</code> pour les caméras CCTV inclinées, évalués dans <code>models_training/</code> et promus <code>@champion</code> dans MLflow (<code>R15</code>).</p>
+<p>Adopter <strong><code>YOLOPredictor</code></strong> par défaut et <strong><code>CNNPredictor</code></strong> en option légère sur vignettes (<code>empty/</code> vs <code>not_empty/</code>), tous deux évalués sur le même <code>manifest.json</code> dans <code>models_training/evaluate.py</code> (<code>--predictor yolo|cnn</code>) et promus <code>@champion</code> dans MLflow (<code>R15</code>).</p>
 </dd>
 </dl>
 </div>
@@ -1807,7 +1823,7 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>R15</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Précision &amp; Évaluation DL</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Préparer un manifeste annoté vérifié (<code>models_training/dataset.py</code>) et évaluer <code>YOLOPredictor</code> (<code>yolov8n-obb.pt</code> / <code>yolov8n.pt</code> + <code>IoU</code> via <code>models_training/evaluate.py</code>, <code>TC4</code>) dans <strong>MLflow</strong>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Préparer un manifeste annoté vérifié (<code>models_training/build_dataset.py</code>) et évaluer <code>YOLOPredictor</code> (<code>yolov8n-obb.pt</code> / <code>yolov8n.pt</code> + <code>IoU</code> via <code>models_training/evaluate.py</code>, <code>TC4</code>) dans <strong>MLflow</strong>.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>F1-score ≥ 0,90</strong> sur <code>occupied</code> pour le modèle promu <code>@champion</code>, avec <code>Precision</code>, <code>Recall</code> et <code>confusion_matrix.png</code> archivés dans MLflow.</p></td>
 </tr>
 <tr>
@@ -1883,7 +1899,7 @@ Sortie : messages MQTT (QoS 1)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Auto-évaluation biaisée des labels brouillons</strong></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Moyenne</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Élevé</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Inspecter visuellement les images <code>review_*.jpg</code> générées par <code>models_training/dataset.py --prelabel</code> avant de valider <code>manifest.json</code> comme vérité terrain (<code>TC4</code>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Inspecter visuellement les images <code>review_*.jpg</code> générées par <code>models_training/build_dataset.py --prelabel</code> avant de valider <code>manifest.json</code> comme vérité terrain (<code>TC4</code>).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Charge CPU élevée sans GPU lors de l&#8217;inférence</strong></p></td>

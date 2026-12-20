@@ -23,7 +23,7 @@ Cette section recense les contraintes techniques, organisationnelles et les conv
 
 | `TC4`
 | **Jeu d'évaluation indépendant par vidéo**
-| Les manifestes d'évaluation générés par `models_training/dataset.py` (`R15`) sont vérifiés visuellement (`review_*.jpg`) et issus de séquences vidéo distinctes des réglages initiaux afin d'éviter toute surévaluation.
+| Les manifestes d'évaluation générés par `models_training/build_dataset.py` (`R15`) sont vérifiés visuellement (`review_*.jpg`) et issus de séquences vidéo distinctes des réglages initiaux afin d'éviter toute surévaluation.
 
 | TC5
 | **Maîtrise du stockage local (hors Git)**

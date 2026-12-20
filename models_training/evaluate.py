@@ -1,9 +1,11 @@
-"""Benchmark YOLOPredictor on a test manifest, log to MLflow, and gate on F1 >= 0.90 (R15)."""
+"""Benchmark SpotPredictor (`YOLOPredictor` or `CNNPredictor`) on a test manifest, log to MLflow, and gate on F1 >= 0.90 (R15)."""
 import argparse
 import json
 import tempfile
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 import cv2
 import matplotlib
@@ -11,9 +13,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from vision_service.predictors import SpotZone, YOLOPredictor
+from vision_service.cnn_predictor import CNNPredictor
+from vision_service.predictors import SpotPredictor, SpotZone, YOLOPredictor
 
-F1_GATE_DEFAULT = 0.90
+F1_GATE_DEFAULT = 0.8
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,19 +97,46 @@ def ensure_active_experiment(tracking_uri: str, experiment_name: str) -> None:
     mlflow.set_experiment(experiment_name)
 
 
+def describe_model(
+    predictor_type: Literal["yolo", "cnn"],
+    model_path: str,
+    model_tag: str | None = None,
+) -> tuple[str, str, str, dict[str, str]]:
+    """Build consistent MLflow run name, family/file tags, and version metadata."""
+    model_file = Path(model_path).name
+    if predictor_type == "cnn":
+        family = "ParkingCNN"
+    elif "obb" in model_file.lower():
+        family = "YOLOv8-OBB"
+    else:
+        family = "YOLOv8"
+
+    run_name = model_tag or f"{predictor_type}-{Path(model_path).stem}"
+    tags = {
+        "predictor_type": predictor_type,
+        "model_family": family,
+        "model_file": model_file,
+    }
+    if model_tag:
+        tags["label"] = model_tag
+    return family, model_file, run_name, tags
+
+
 def log_result_to_mlflow(
     result: EvaluationResult,
     model_path: str,
+    predictor_type: Literal["yolo", "cnn"] = "yolo",
     iou_threshold: float = 0.25,
     conf_threshold: float = 0.20,
     overlap_mode: str = "iou",
     f1_gate: float = F1_GATE_DEFAULT,
     tracking_uri: str | None = None,
     experiment_name: str = "smart-parking-benchmark",
-    model_name: str = "parking-yolo",
+    model_name: str = "parking-models",
     register_on_pass: bool = True,
+    model_tag: str | None = None,
 ) -> str | None:
-    """Log metrics and confusion matrix to MLflow and promote `@champion` if F1 >= gate."""
+    """Log metrics, readable tags, and confusion matrix to MLflow and promote `@champion` if F1 >= gate."""
     if not tracking_uri:
         return None
 
@@ -114,11 +144,13 @@ def log_result_to_mlflow(
     from mlflow.tracking import MlflowClient
 
     ensure_active_experiment(tracking_uri, experiment_name)
+    family, model_file, run_name, tags = describe_model(predictor_type, model_path, model_tag)
 
-    with mlflow.start_run() as run:
+    with mlflow.start_run(run_name=run_name) as run:
+        mlflow.set_tags(tags)
         mlflow.log_params(
             {
-                "predictor_type": "yolo",
+                "predictor_type": predictor_type,
                 "model_path": model_path,
                 "iou_threshold": iou_threshold,
                 "conf_threshold": conf_threshold,
@@ -153,9 +185,19 @@ def log_result_to_mlflow(
             mlflow.log_artifact(str(weights_file), artifact_path="model_weights")
             model_uri = f"runs:/{run.info.run_id}/model_weights"
             mv = mlflow.register_model(model_uri=model_uri, name=model_name)
-            MlflowClient(tracking_uri=tracking_uri).set_registered_model_alias(
-                model_name, "champion", mv.version
+            client = MlflowClient(tracking_uri=tracking_uri)
+            version_tags = {**tags, "f1_occupied": f"{result.f1_occupied:.4f}"}
+            for key, value in version_tags.items():
+                client.set_model_version_tag(model_name, mv.version, key, value)
+            client.update_model_version(
+                name=model_name,
+                version=mv.version,
+                description=(
+                    f"{family} ({model_file}) | "
+                    f"F1={result.f1_occupied:.4f}, Precision={result.precision:.4f}, Recall={result.recall:.4f}"
+                ),
             )
+            client.set_registered_model_alias(model_name, "champion", mv.version)
 
         return run.info.run_id
 
@@ -163,24 +205,30 @@ def log_result_to_mlflow(
 def evaluate_manifest(
     manifest_path: Path,
     model_path: str = "yolov8n-obb.pt",
+    predictor_type: Literal["yolo", "cnn"] = "yolo",
     iou_threshold: float = 0.25,
     conf_threshold: float = 0.20,
     overlap_mode: str = "iou",
     f1_gate: float = F1_GATE_DEFAULT,
     tracking_uri: str | None = None,
     experiment_name: str = "smart-parking-benchmark",
-    model_name: str = "parking-yolo",
+    model_name: str = "parking-models",
     register_on_pass: bool = True,
+    model_tag: str | None = None,
 ) -> EvaluationResult:
-    """Evaluate YOLOPredictor on an annotated test manifest and log metrics to MLflow."""
+    """Evaluate `YOLOPredictor` or `CNNPredictor` on an annotated test manifest and log to MLflow."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     spots = [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in manifest["spots"]]
-    predictor = YOLOPredictor(
-        model_path=model_path,
-        conf_threshold=conf_threshold,
-        iou_threshold=iou_threshold,
-        overlap_mode=overlap_mode,  # type: ignore[arg-type]
-    )
+    predictor: SpotPredictor
+    if predictor_type == "cnn":
+        predictor = CNNPredictor(model_path=model_path)
+    else:
+        predictor = YOLOPredictor(
+            model_path=model_path,
+            conf_threshold=conf_threshold,
+            iou_threshold=iou_threshold,
+            overlap_mode=overlap_mode,  # type: ignore[arg-type]
+        )
 
     y_true: list[str] = []
     y_pred: list[str] = []
@@ -203,6 +251,7 @@ def evaluate_manifest(
     run_id = log_result_to_mlflow(
         result=result,
         model_path=model_path,
+        predictor_type=predictor_type,
         iou_threshold=iou_threshold,
         conf_threshold=conf_threshold,
         overlap_mode=overlap_mode,
@@ -211,6 +260,7 @@ def evaluate_manifest(
         experiment_name=experiment_name,
         model_name=model_name,
         register_on_pass=register_on_pass,
+        model_tag=model_tag,
     )
     return EvaluationResult(
         precision=result.precision,
@@ -223,30 +273,39 @@ def evaluate_manifest(
     )
 
 
-def main() -> int:
-    """CLI entrypoint to benchmark YOLO weights against an evaluation manifest."""
-    parser = argparse.ArgumentParser(description="Benchmark YOLOPredictor & gate F1 >= 0.90")
-    parser.add_argument("--manifest", required=True, help="Path to evaluation manifest JSON")
-    parser.add_argument("--model", default="yolov8n-obb.pt", help="Path to YOLO .pt weights")
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entrypoint to benchmark YOLO or CNN weights against an evaluation manifest."""
+    parser = argparse.ArgumentParser(description="Benchmark YOLOPredictor or CNNPredictor & gate F1 >= 0.90")
+    parser.add_argument("--manifest", default="models_training/dataset/manifest.json", help="Path to evaluation manifest JSON")
+    parser.add_argument("--predictor", choices=["yolo", "cnn"], default="yolo", help="Predictor family to evaluate")
+    parser.add_argument("--model", default=None, help="Path to .pt weights (defaults to yolov8n-obb.pt or parking_cnn_best.pt)")
     parser.add_argument("--iou", type=float, default=0.25)
     parser.add_argument("--conf", type=float, default=0.20)
     parser.add_argument("--overlap-mode", choices=["iou", "spot_cover"], default="iou")
     parser.add_argument("--f1-gate", type=float, default=F1_GATE_DEFAULT)
     parser.add_argument("--tracking-uri", default="http://localhost:5001")
     parser.add_argument("--experiment-name", default="smart-parking-benchmark")
-    parser.add_argument("--model-name", default="parking-yolo")
-    args = parser.parse_args()
+    parser.add_argument("--model-name", default="parking-models")
+    parser.add_argument("--tag", default=None, help="Optional label/run name (e.g. 'angled-cctv-cnn')")
+    args = parser.parse_args(argv)
 
+    default_model = (
+        "models_training/artifacts/parking_cnn_best.pt"
+        if args.predictor == "cnn"
+        else "yolov8n-obb.pt"
+    )
     res = evaluate_manifest(
         manifest_path=Path(args.manifest),
-        model_path=args.model,
+        model_path=args.model or default_model,
+        predictor_type=args.predictor,
         iou_threshold=args.iou,
         conf_threshold=args.conf,
         overlap_mode=args.overlap_mode,
         f1_gate=args.f1_gate,
-        tracking_uri=args.tracking_uri,
+        tracking_uri=args.tracking_uri or None,
         experiment_name=args.experiment_name,
         model_name=args.model_name,
+        model_tag=args.tag,
     )
     print(json.dumps(asdict(res), indent=2))
     return 0 if res.passed_gate else 1

@@ -16,7 +16,7 @@ image::5_1_level1_architecture.png[Niveau 1 smart-parking, width=100%]
 | Bloc de construction | Responsabilité | Exigences
 
 | **models-training** (`models_training/`)
-| Pipeline hors-ligne léger : génère `manifest.json` depuis vidéo + masque (`dataset.py`), benchmark `YOLOPredictor` sur jeu de test et promeut **`@champion`** dans MLflow si `F1 ≥ 0,90`.
+| Pipeline hors-ligne léger : génère `frames/`, vignettes (`empty/`, `not_empty/`) et `manifest.json` depuis vidéo + masque ou `spots.json` (`build_dataset.py`), benchmark `YOLOPredictor` sur jeu de test et promeut **`@champion`** dans MLflow si `F1 ≥ 0,90`.
 | `R15`
 
 | **mlflow-server** (`infra/mlflow/`)
@@ -57,20 +57,20 @@ image::5_2_level2_modules.png[Niveau 2 modules internes, width=100%]
 |===
 | Fichier / Module | Rôle et responsabilités | Entrées / Sorties
 
-| `dataset.py`
-| Échantillonne les trames d'une vidéo `.mp4` + `mask.png` pour créer `manifest.json` (`build_test_manifest`).
-| Entrée : `.mp4` + `mask.png` +
-Sortie : trames + `manifest.json`
+| `build_dataset.py`
+| Échantillonne les trames d'une vidéo `.mp4` avec `mask.png` ou `spots.json` pour produire `frames/`, les vignettes de places (`empty/` / `not_empty/`) et `manifest.json`.
+| Entrée : `.mp4` + `mask.png` / `spots.json` +
+Sortie : `frames/`, `empty/`, `not_empty/`, `manifest.json`
+
+| `train.py`
+| Entraîne le classifieur léger `ParkingCNN` sur les vignettes `empty/` et `not_empty/` et sauvegarde le meilleur checkpoint `.pt`.
+| Entrée : `empty/` + `not_empty/` +
+Sortie : `parking_cnn_best.pt`
 
 | `evaluate.py`
-| Évalue `YOLOPredictor` sur `manifest.json`, calcule `Precision`, `Recall`, `F1-score`, génère `confusion_matrix.png` et promeut **`@champion`** si `F1 ≥ 0,90` (`R15`).
-| Entrée : poids YOLO `.pt` + `manifest.json` +
+| Évalue `YOLOPredictor` ou `CNNPredictor` (`--predictor yolo\|cnn`) sur `manifest.json`, calcule `Precision`, `Recall`, `F1-score`, génère `confusion_matrix.png` et promeut **`@champion`** si `F1 ≥ 0,90` (`R15`).
+| Entrée : poids `.pt` + `manifest.json` +
 Sortie : run MLflow + tag `@champion`
-
-| `dataset/build_dataset.py`
-| Découpe les vignettes de chaque place (`empty/` et `not_empty/`) à partir d'une vidéo et de `spots.json` pour constituer un jeu d'images par place.
-| Entrée : `.mp4` + `spots.json` +
-Sortie : vignettes triées par classe
 |===
 
 ==== 2. `vision_service/` — Service d'inférence vidéo
@@ -90,7 +90,12 @@ Sortie : `mask.png` / `spots.json` + sync PostgreSQL
 Sortie : instance `YOLOPredictor`
 
 | `predictors.py`
-| Implémente `SpotPredictor` / `YOLOPredictor` (détection véhicules `YOLOv8` + appariement `ZoneIoUMatcher`).
+| Implémente `SpotPredictor` avec `YOLOPredictor` (`YOLOv8` + `ZoneIoUMatcher`) et le découpage de vignettes `crop_spot_bgr`.
+| Entrée : trame RGB + liste `SpotZone` +
+Sortie : liste `SpotPrediction`
+
+| `cnn_predictor.py`
+| Implémente `CNNPredictor` et le réseau partagé `ParkingCNN` (`build_parking_cnn` / `preprocess_crop_rgb`) sur vignettes découpées.
 | Entrée : trame RGB + liste `SpotZone` +
 Sortie : liste `SpotPrediction`
 
@@ -170,7 +175,7 @@ Lancé via `uv run start:app` sur la machine hôte, ce client réutilise directe
 | Tkinter / CustomTkinter
 
 | `components/` (`navbar.py`, `model_controls.py`, `status_pills.py`)
-| Barre de navigation, contrôles de lecture (`Play`/`Pause`, vitesse `0.5x`–`2x`, `Auto-Restart`, bascule MQTT, badge lecture seule `Model: parking-yolo@champion`) et compteurs live.
+| Barre de navigation, contrôles de lecture (`Play`/`Pause`, vitesse `0.5x`–`2x`, `Auto-Restart`, bascule MQTT, badge lecture seule `Model: parking-models@champion`) et compteurs live.
 | Composants UI réutilisables
 
 | `services/` (`auth_client.py`, `spots_io.py`, `playback.py`, `inference.py`)

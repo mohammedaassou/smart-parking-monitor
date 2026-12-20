@@ -138,8 +138,8 @@ def test_inference_service_and_ctk_components():
         assert pills.vac_label.cget("text") == "Free: 7"
         assert pills.mqtt_label.cget("text") == "MQTT: Live"
 
-        controls = ModelControls(root, model_label="parking-yolo@champion")
-        assert controls.model_badge.cget("text") == "Model: parking-yolo@champion"
+        controls = ModelControls(root, model_label="parking-models@champion")
+        assert controls.model_badge.cget("text") == "Model: parking-models@champion"
         controls.set_model_label("Fallback (yolov8n-obb.pt)")
         assert controls.model_badge.cget("text") == "Model: Fallback (yolov8n-obb.pt)"
         controls.set_playing(False)
@@ -177,7 +177,7 @@ def test_desktop_front_app_registry_model_spots_fallback_and_1x_playback_math(tm
     cfg = VisionSettings(mlflow_tracking_uri="http://localhost:5001", yolo_model_path="yolov8n-obb.pt")
     mlflow_pred = _FakeMLflowPredictor("/tmp/mlartifacts/1/model_weights/best.pt")
     fallback_pred = _FakeMLflowPredictor("yolov8n-obb.pt")
-    assert format_model_label(cfg, mlflow_pred) == "parking-yolo@champion"
+    assert format_model_label(cfg, mlflow_pred) == "parking-models@champion"
     assert format_model_label(cfg, fallback_pred) == "Fallback (yolov8n-obb.pt)"
 
     monkeypatch.setattr("desktop_front_app.services.inference.load_predictor", lambda _cfg: mlflow_pred)
@@ -188,7 +188,7 @@ def test_desktop_front_app_registry_model_spots_fallback_and_1x_playback_math(tm
     while inf._predictor is None and time.monotonic() < deadline:
         time.sleep(0.01)
     assert inf._predictor is mlflow_pred
-    assert state.model_label == "parking-yolo@champion"
+    assert state.model_label == "parking-models@champion"
 
     assert parse_speed_label("1x") == 1.0
     assert parse_speed_label("0.5x") == 0.5

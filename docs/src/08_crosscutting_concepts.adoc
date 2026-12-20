@@ -36,7 +36,7 @@ image::8_1_er_diagram.png[Schéma PostgreSQL, width=100%]
 === Cycle de vie MLOps YOLO (`models_training` + MLflow)
 
 1. **Un masque par vue caméra (`TC1`) :** toutes les vidéos issues d'un même angle fixe (matin, nuit, pluie) partagent le même `mask.png` / `spots.json`. Un nouveau masque n'est créé (`desktop_front_app` `Draw Spots` ou `spot_helpers.py`) que pour une nouvelle caméra.
-2. **Évaluation sous `YOLOPredictor` :** `dataset.py` prépare `manifest.json` depuis une vidéo + masque, et `evaluate.py` mesure `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt` + `IoU`) sur le même jeu de test.
+2. **Évaluation sous `YOLOPredictor` :** `build_dataset.py` prépare `frames/`, vignettes (`empty/`, `not_empty/`) et `manifest.json` depuis une vidéo + masque ou `spots.json`, et `evaluate.py` mesure `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt` + `IoU`) sur le même jeu de test.
 3. **Stockage MLflow & Promotion `@champion` (`R15`) :**
    * Les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont envoyées au serveur MLflow.
    * Avec `--serve-artifacts --artifacts-destination /mlflow/artifacts`, les poids `.pt` sont archivés dans le volume Docker `mlflow_data` via HTTP (`mlflow-artifacts:/`), et le meilleur modèle atteignant `F1 ≥ 0,90` est promu **`@champion`** pour être consommé par `vision-service`.

@@ -47,7 +47,7 @@ Les objectifs de qualité mesurables suivants (`R15`–`R18`) guident les choix 
 
 | ID | Objectif qualité | Motivation et critère mesurable | Version |
 |----|----|----|----|
-| R15 | **Précision & Évaluation DL** | Évaluer nos variantes `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` / `yolov8n.pt` via `models_training/evaluate.py`) sur un jeu de test vérifié (`models_training/dataset.py`) dans **MLflow** ; le modèle `@champion` doit viser **F1-score ≥ 0,90** sur `occupied` (avec Precision, Recall et matrice de confusion). | V1 |
+| R15 | **Précision & Évaluation DL** | Évaluer nos variantes `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` / `yolov8n.pt` via `models_training/evaluate.py`) sur un jeu de test vérifié (`models_training/build_dataset.py`) dans **MLflow** ; le modèle `@champion` doit viser **F1-score ≥ 0,90** sur `occupied` (avec Precision, Recall et matrice de confusion). | V1 |
 | R16 | **Réactivité** | Une observation extraite d’une trame `.mp4` doit être persistée en base et éligible aux alertes en **≤ 3 s** (95 % des cas) et visible au rafraîchissement **Grafana** (`5 s`). | V1 |
 | R17 | **Stabilité d’exécution** | Traiter l’intégralité des séquences vidéo `.mp4` de démonstration sans fuite mémoire ni arrêt inattendu des conteneurs. | V1 |
 | R18 | **Reproductibilité** | Permettre l’installation et l’exécution complètes sur macOS, Windows ou Linux via `uv` (`pyproject.toml`) et **Docker Compose**. | V1 |
@@ -72,7 +72,7 @@ Cette section recense les contraintes techniques, organisationnelles et les conv
 | TC1 | **Caméra à angle fixe (1 masque par vue)** | Les zones de places (`spots`) sont définies en pixels sur une vue caméra fixe (`mask.png` / `spots.json`). Plusieurs vidéos d’un même parking (matin, pluie, nuit) partagent le même masque ; seul un changement d’angle caméra nécessite un nouveau masque (`R1`). |
 | TC2 | **Exécution locale sur vidéos enregistrées `.mp4`** | Le projet s’exécute sans matériel caméra IP ni simulateur 3D lourd (CARLA) en lisant des fichiers `.mp4` placés dans `data/videos/`. |
 | `TC3` | **Écosystème Python unifié (`uv`)** | L’évaluation hors-ligne (`models_training`), le service de vision (`vision_service` : OpenCV, Ultralytics YOLO, Shapely), l’application desktop (`desktop_front_app` : CustomTkinter) et le backend (`FastAPI`, SQLAlchemy) partagent un unique `pyproject.toml` + `uv.lock` (`R18`). |
-| `TC4` | **Jeu d’évaluation indépendant par vidéo** | Les manifestes d’évaluation générés par `models_training/dataset.py` (`R15`) sont vérifiés visuellement (`review_*.jpg`) et issus de séquences vidéo distinctes des réglages initiaux afin d’éviter toute surévaluation. |
+| `TC4` | **Jeu d’évaluation indépendant par vidéo** | Les manifestes d’évaluation générés par `models_training/build_dataset.py` (`R15`) sont vérifiés visuellement (`review_*.jpg`) et issus de séquences vidéo distinctes des réglages initiaux afin d’éviter toute surévaluation. |
 | TC5 | **Maîtrise du stockage local (hors Git)** | Les vidéos `.mp4`, images découpées (`data_/`), poids `.pt` et artefacts MLflow sont exclus de Git (`.gitignore`) et conservés localement (échantillonnage `.jpg` espacé de quelques secondes et volume Docker `mlflow_data`). |
 | TC6 | **Sécurité des routes d’administration (`R14`)** | Toute route modifiant les places, la source vidéo ou les seuils exige une authentification `username` / `password` validée côté serveur. |
 
@@ -143,7 +143,7 @@ predict(frame, spots) -> [{spot_id, state ("occupied" | "vacant"), confidence}]
 
 ### 4.2. 2. Boucle MLOps complète via MLflow (`R15`)
 
-- Le module hors-ligne `models_training/` génère les manifestes d’évaluation depuis une vidéo + un masque (`dataset.py`), évalue les modèles YOLO sur le **même jeu de test** (`evaluate.py`) et enregistre toutes les expériences dans **MLflow** (`Precision`, `Recall`, `F1-score`, `confusion_matrix.png`).
+- Le module hors-ligne `models_training/` génère les trames, vignettes (`empty/` / `not_empty/`) et manifestes d’évaluation depuis une vidéo + un masque ou `spots.json` (`build_dataset.py`), évalue les modèles YOLO sur le **même jeu de test** (`evaluate.py`) et enregistre toutes les expériences dans **MLflow** (`Precision`, `Recall`, `F1-score`, `confusion_matrix.png`).
 
 - Seul un modèle franchissant la porte qualité **`F1 ≥ 0,90`** est promu **`@champion`** dans le **MLflow Model Registry** (stocké localement via `--serve-artifacts` dans le volume Docker `mlflow_data`).
 
@@ -192,7 +192,7 @@ Figure 3. Niveau 1 — Blocs de construction principaux de smart-parking
 
 | Bloc de construction | Responsabilité | Exigences |
 |----|----|----|
-| **models-training** (`models_training/`) | Pipeline hors-ligne léger : génère `manifest.json` depuis vidéo + masque (`dataset.py`), benchmark `YOLOPredictor` sur jeu de test et promeut **`@champion`** dans MLflow si `F1 ≥ 0,90`. | `R15` |
+| **models-training** (`models_training/`) | Pipeline hors-ligne léger : génère `frames/`, vignettes (`empty/`, `not_empty/`) et `manifest.json` depuis vidéo + masque ou `spots.json` (`build_dataset.py`), benchmark `YOLOPredictor` sur jeu de test et promeut **`@champion`** dans MLflow si `F1 ≥ 0,90`. | `R15` |
 | **mlflow-server** (`infra/mlflow/`) | Serveur **MLflow** Tracking & Model Registry (`--serve-artifacts`) stockant les métriques, matrices de confusion et poids `.pt` YOLO dans `mlflow_data`. | `R15`, `R18` |
 | **vision-service** (`vision_service/`) | Service headless : lit la vidéo `.mp4`, charge le modèle YOLO `@champion` (`YOLOPredictor`), produit les observations `{spot_id, state, confidence, video_time_sec}`, exporte optionnellement un `.mp4` annoté, publie sur MQTT et expose les helpers masques (`spot_helpers.py`). | `R1`–`R4`, `R16`, `R17` |
 | **mqtt-broker** (`mosquitto`) | Broker **Eclipse Mosquitto** assurant la transmission asynchrone et découplée des observations JSON entre `vision-service` et `backend-api`. | `R4`, `R12` |
@@ -239,7 +239,7 @@ Lancé via `uv run start:app` sur la machine hôte, ce client réutilise directe
 |----|----|----|
 | `main.py` & `state.py` | Contrôleur `ParkingDesktopApp`, boucle de rendu `1x` sécurisée et état partagé thread-safe `AppState`. | Point d’entrée `start:app` (`pyproject.toml`) |
 | `sections/` (`login_section.py`, `draw_section.py`, `live_section.py`) | Écran d’authentification Admin (`R14`), éditeur interactif `Draw Spots` (rectangles + import `mask.png`) et vue `Live Occupancy` annotée en temps réel. | Tkinter / CustomTkinter |
-| `components/` (`navbar.py`, `model_controls.py`, `status_pills.py`) | Barre de navigation, contrôles de lecture (`Play`/`Pause`, vitesse `0.5x`–`2x`, `Auto-Restart`, bascule MQTT, badge lecture seule `Model: parking-yolo@champion`) et compteurs live. | Composants UI réutilisables |
+| `components/` (`navbar.py`, `model_controls.py`, `status_pills.py`) | Barre de navigation, contrôles de lecture (`Play`/`Pause`, vitesse `0.5x`–`2x`, `Auto-Restart`, bascule MQTT, badge lecture seule `Model: parking-models@champion`) et compteurs live. | Composants UI réutilisables |
 | `services/` (`auth_client.py`, `spots_io.py`, `playback.py`, `inference.py`) | Client JWT `/auth/login`, persistance `spots.json` + `mask.png` + `PUT /api/spots`, lecteur `.mp4` temps réel et worker d’inférence chargeant uniquement `@champion` via `vision_service.registry.load_predictor`. | HTTP + MQTT (`1883`) + MLflow (`5001`) |
 
 ## 6. Vue d’Exécution
@@ -250,9 +250,13 @@ Cette section décrit les deux workflows d’exécution : la **chaîne Deep Lear
 
 1.  **Définition du masque caméra :** l’administrateur se connecte dans `desktop_front_app/` (`Draw Spots`) pour dessiner sur la 1ʳᵉ image ou importer un masque `mask.png` existant via `spot_helpers.py` (`1 masque par vue caméra`).
 
-2.  **Préparation du manifeste (`dataset.py` / `dataset/build_dataset.py`) :** des trames représentatives d’une vidéo `.mp4` et son masque sont échantillonnées dans `manifest.json` (`build_test_manifest`, avec vérification visuelle des `review_*.jpg` pour garantir un jeu de test fiable `TC4`). Optionnellement, `build_dataset_from_video` extrait des vignettes `empty/` et `not_empty/`.
+2.  **Préparation du jeu d’évaluation (`build_dataset.py`) :** des trames représentatives d’une vidéo `.mp4` et son masque (`mask.png`) ou `spots.json` sont échantillonnées dans `frames/`, avec découpe des vignettes `empty/` et `not_empty/` et génération de `manifest.json` (`build_dataset`, avec vérification visuelle des `review_*.jpg` pour garantir un jeu de test fiable `TC4`).
 
-3.  **Benchmark `YOLOPredictor` (`evaluate.py`) :** `evaluate_manifest` évalue `YOLOPredictor` (`yolov8n-obb.pt` en vue aérienne ou `yolov8n.pt` en CCTV) sur `manifest.json` via `SpotPredictor.predict(frame, spots)`.
+3.  **Entraînement & Benchmark (`train.py` → `evaluate.py`) :**
+
+    - Optionnellement, `train.py` entraîne `ParkingCNN` sur les vignettes `empty/` et `not_empty/` (`models_training/artifacts/parking_cnn_best.pt`).
+
+    - `evaluate_manifest` évalue soit `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt`), soit `CNNPredictor` (`--predictor cnn`) sur le **même** `manifest.json` via `SpotPredictor.predict(frame, spots)`.
 
 4.  **Promotion MLflow (`R15`) :** les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont journalisées dans **MLflow** (`localhost:5001`). Le meilleur modèle atteignant `F1 ≥ 0,90` téléverse ses poids `.pt` et reçoit l’alias **`@champion`**.
 
@@ -266,7 +270,7 @@ Figure 5. Scénario nominal — De l’authentification Admin jusqu’à l’ale
 
 1.  **Configuration (Admin via `/docs`) :** l’administrateur se connecte (`POST /auth/login`, `R14`), enregistre les 10 places (`PUT /api/spots`, `R1`) et configure le seuil à `90 %` + e-mail destinataire (`PUT /api/settings`, sauvegardés dans PostgreSQL).
 
-2.  **Inférence `@champion` (`vision-service` ou `start:app`) :** au démarrage, `registry.py` charge **`@champion`** (`YOLOPredictor`) depuis MLflow. `capture.py` lit la vidéo `.mp4`, `predictors.py` détermine l’état de chaque place (`R2`) et `annotator.py` écrit optionnellement la vidéo `.mp4` annotée (vert/rouge, `R3`).
+2.  **Inférence `@champion` (`vision-service` ou `start:app`) :** au démarrage, `registry.py` charge **`@champion`** (`YOLOPredictor` depuis `predictors.py` ou `CNNPredictor` depuis `cnn_predictor.py`) depuis MLflow. `capture.py` lit la vidéo `.mp4`, détermine l’état de chaque place (`R2`) et `annotator.py` écrit optionnellement la vidéo `.mp4` annotée (vert/rouge, `R3`).
 
 3.  **Diffusion MQTT (`R4`) :** pour chaque place observée, `publisher.py` publie `{spot_id: "P-09", state: "occupied", video_time_sec, observed_at, session_id}` sur **Mosquitto**.
 
@@ -303,7 +307,7 @@ Figure 7. Vue de déploiement — Stack Docker Compose, MLflow et exécution loc
 
 ### 7.2. Outils exécutés localement sur la machine hôte (`uv run`)
 
-- **`models_training` (`dataset.py`, `evaluate.py`) :** s’exécute directement via `uv run python -m models_training…​` sur l’hôte pour préparer les manifestes de test, évaluer `YOLOPredictor` et pousser les runs/modèles `@champion` vers [`http://localhost:5001`](http://localhost:5001).
+- **`models_training` (`build_dataset.py`, `train.py`, `evaluate.py`) :** s’exécute directement via `uv run python -m models_training…​` sur l’hôte pour générer `frames/`, les vignettes `empty/` / `not_empty/` et `manifest.json`, entraîner `ParkingCNN`, évaluer `YOLOPredictor` ou `CNNPredictor` et pousser les runs/modèles `@champion` vers [`http://localhost:5001`](http://localhost:5001).
 
 - **`desktop_front_app/` & `vision_service.spot_helpers` :** application desktop externe CustomTkinter (`uv run --no-sync start:app` ou `uv run start:app`, écran login + sections `Draw Spots` & `Live Occupancy`, consommant uniquement `@champion` via `registry.py`) et utilitaire CLI headless (`uv run python -m vision_service.spot_helpers --load-mask …​`) exécutés localement sur la machine hôte. Lors de l’utilisation de `start:app`, seuls les 5 services Docker principaux (`docker compose up -d postgres mosquitto mlflow grafana backend-api`) doivent tourner afin que `vision-service` ne publie pas d’observations concurrentes sur MQTT ; le démarrage complet (`docker compose up -d`) reste dédié au mode headless sans interface desktop. Aucun code UI frontend n’est embarqué dans le conteneur `vision-service`.
 
@@ -336,7 +340,7 @@ Figure 8. Schéma Entité-Relation PostgreSQL
 
 1.  **Un masque par vue caméra (`TC1`) :** toutes les vidéos issues d’un même angle fixe (matin, nuit, pluie) partagent le même `mask.png` / `spots.json`. Un nouveau masque n’est créé (`desktop_front_app` `Draw Spots` ou `spot_helpers.py`) que pour une nouvelle caméra.
 
-2.  **Évaluation sous `YOLOPredictor` :** `dataset.py` prépare `manifest.json` depuis une vidéo + masque, et `evaluate.py` mesure `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt` + `IoU`) sur le même jeu de test.
+2.  **Évaluation sous `YOLOPredictor` :** `build_dataset.py` prépare `frames/`, vignettes (`empty/`, `not_empty/`) et `manifest.json` depuis une vidéo + masque ou `spots.json`, et `evaluate.py` mesure `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt` + `IoU`) sur le même jeu de test.
 
 3.  **Stockage MLflow & Promotion `@champion` (`R15`) :**
 
@@ -358,18 +362,18 @@ Figure 8. Schéma Entité-Relation PostgreSQL
 
 Cette section justifie les choix techniques retenus face aux exigences `R1`–`R18` et aux contraintes de simplicité (`OC1`).
 
-### 9.1. ADR-01 — Prédicteur unique `YOLOPredictor` (`YOLOv8 + IoU`)
+### 9.1. ADR-01 — Contrat unifié `SpotPredictor` (`YOLOPredictor` par défaut + `CNNPredictor` léger)
 
 Problème  
-Identifier l’état `occupied` / `vacant` de chaque place (`R2`, `R15` `F1 ≥ 0,90`) avec le minimum de code possible tout en supportant des angles aériens et CCTV sans réentraînement à chaque changement de place.
+Identifier l’état `occupied` / `vacant` de chaque place (`R2`, `R15` `F1 ≥ 0,90`) avec le minimum de code possible tout en permettant de comparer YOLO + IoU et un classifieur CNN léger sur le même jeu de test `manifest.json`.
 
 Alternatives envisagées  
-1.  Entraîner et maintenir 3 classifieurs CNN PyTorch sur vignettes (`SimpleParkingCNN`, `MobileNetV3`, `ResNet-18`) en plus de YOLO.
+1.  Maintenir 3 lourds backbones CNN séparés (`SimpleParkingCNN`, `MobileNetV3`, `ResNet-18`) dans un module `ml_pipeline/` distinct.
 
-2.  **Utiliser exclusivement `YOLOPredictor` (`YOLOv8 + ZoneIoUMatcher`) derrière le contrat `SpotPredictor`.**
+2.  **Unifier `YOLOPredictor` (`YOLOv8 + ZoneIoUMatcher`, défaut production) et un unique `CNNPredictor` léger (`ParkingCNN` entraîné via `models_training/train.py`) derrière `SpotPredictor`.**
 
 Décision  
-Adopter **`YOLOPredictor` (`YOLO + IoU`)** comme unique implémentation : `yolov8n-obb.pt` pour les vues aériennes et `yolov8n.pt` pour les caméras CCTV inclinées, évalués dans `models_training/` et promus `@champion` dans MLflow (`R15`).
+Adopter **`YOLOPredictor`** par défaut et **`CNNPredictor`** en option légère sur vignettes (`empty/` vs `not_empty/`), tous deux évalués sur le même `manifest.json` dans `models_training/evaluate.py` (`--predictor yolo|cnn`) et promus `@champion` dans MLflow (`R15`).
 
 ### 9.2. ADR-02 — MLflow Tracking & Registry avec `--serve-artifacts`
 
@@ -433,7 +437,7 @@ Figure 9. Arbre de qualité du système Smart Parking
 
 | Réf. | Attribut qualité | Scénario de test | Critère de validation attendu |
 |----|----|----|----|
-| `R15` | **Précision & Évaluation DL** | Préparer un manifeste annoté vérifié (`models_training/dataset.py`) et évaluer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt` + `IoU` via `models_training/evaluate.py`, `TC4`) dans **MLflow**. | **F1-score ≥ 0,90** sur `occupied` pour le modèle promu `@champion`, avec `Precision`, `Recall` et `confusion_matrix.png` archivés dans MLflow. |
+| `R15` | **Précision & Évaluation DL** | Préparer un manifeste annoté vérifié (`models_training/build_dataset.py`) et évaluer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt` + `IoU` via `models_training/evaluate.py`, `TC4`) dans **MLflow**. | **F1-score ≥ 0,90** sur `occupied` pour le modèle promu `@champion`, avec `Precision`, `Recall` et `confusion_matrix.png` archivés dans MLflow. |
 | `R16` | **Réactivité de traitement** | Publier des observations extraites d’une séquence `.mp4` sur MQTT et mesurer la persistance en base PostgreSQL et l’évaluation d’alerte. | Enregistrement et évaluation d’alerte en **≤ 3 s** (95 % des cas) et visibilité dans **Grafana** au rafraîchissement (`5 s`). |
 | `R11` | **Anti-spam d’alerte** | Faire passer l’occupation de `80 %` à `90 %`, maintenir `hold_seconds`, monter à `100 %`, puis descendre à `85 %` puis `< 80 %`. | **1 seul e-mail Resend** émis et journalisé dans `alert_events` ; aucune répétition avant passage sous `reactivation_pct`. |
 | `R12`, `R17` | **Continuité & Reconnexion MQTT** | Redémarrer `mosquitto` pendant `15 s` durant une analyse `.mp4` puis vérifier la reprise des écritures PostgreSQL. | Reconnexion automatique `MQTTPublisher` / `MQTTConsumerWorker` sans crash ni fuite mémoire. |
@@ -448,7 +452,7 @@ Le tableau suivant recense les principaux risques techniques identifiés et leur
 |----|----|----|----|
 | **Changement d’angle caméra ou de résolution** | Moyenne | Élevé | `1 masque par vue caméra` (`TC1`) : utiliser `desktop_front_app/` (`Draw Spots`) et `vision_service/spot_helpers.py` pour redimensionner/extraire ou redessiner les zones sur la 1ʳᵉ image. |
 | **Conditions difficiles (nuit, pluie, ombres portées)** | Moyenne | Élevé | Échantillonner des vidéos variées (`TC4`), comparer `yolov8n-obb.pt` / `yolov8n.pt` et ajuster `--conf` / `--iou` / `overlap_mode` dans **MLflow** (`R15`). |
-| **Auto-évaluation biaisée des labels brouillons** | Moyenne | Élevé | Inspecter visuellement les images `review_*.jpg` générées par `models_training/dataset.py --prelabel` avant de valider `manifest.json` comme vérité terrain (`TC4`). |
+| **Auto-évaluation biaisée des labels brouillons** | Moyenne | Élevé | Inspecter visuellement les images `review_*.jpg` générées par `models_training/build_dataset.py --prelabel` avant de valider `manifest.json` comme vérité terrain (`TC4`). |
 | **Charge CPU élevée sans GPU lors de l’inférence** | Élevée | Moyen | Utiliser des poids légers (`yolov8n-obb.pt` / `yolov8n.pt`) et ajuster `frame_step` (ex. `15`) ou la cadence de prédiction. |
 | **Croissance du stockage local (vidéos & MLflow)** | Faible | Moyen | Exclure `data/`, `data_/`, `*.pt` et `mlartifacts/` de Git (`.gitignore`), échantillonner les frames en `.jpg` espacés (`2–5 s`) et limiter la taille des vidéos de démo (`~0,5–2 Go` au total). |
 | **Indisponibilité temporaire de Resend ou Mosquitto** | Faible | Moyen | Journaliser le statut (`sent`/`dry_run`/`failed`) dans `alert_events` (visible dans Grafana) et activer la reconnexion automatique MQTT (`R12`). |

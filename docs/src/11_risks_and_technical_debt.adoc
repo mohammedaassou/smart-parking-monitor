@@ -20,7 +20,7 @@ Le tableau suivant recense les principaux risques techniques identifiés et leur
 | **Auto-évaluation biaisée des labels brouillons**
 | Moyenne
 | Élevé
-| Inspecter visuellement les images `review_*.jpg` générées par `models_training/dataset.py --prelabel` avant de valider `manifest.json` comme vérité terrain (`TC4`).
+| Inspecter visuellement les images `review_*.jpg` générées par `models_training/build_dataset.py --prelabel` avant de valider `manifest.json` comme vérité terrain (`TC4`).
 
 | **Charge CPU élevée sans GPU lors de l'inférence**
 | Élevée

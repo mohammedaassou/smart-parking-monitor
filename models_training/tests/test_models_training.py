@@ -6,14 +6,34 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from models_training.dataset import build_test_manifest
+from models_training.build_dataset import build_dataset, export_spot_crops
 from models_training.evaluate import (
     compute_classification_metrics,
     evaluate_manifest,
     log_result_to_mlflow,
     save_confusion_matrix_plot,
 )
-from vision_service.predictors import SpotPrediction
+from models_training.train import train_cnn
+from vision_service.cnn_predictor import CNNPredictor
+from vision_service.predictors import SpotPrediction, SpotZone
+
+
+def test_export_spot_crops_creates_empty_and_not_empty_folders(tmp_path: Path):
+    frame = np.zeros((100, 200, 3), dtype=np.uint8)
+    spots = [
+        SpotZone(spot_id="P-01", polygon=[[10, 20], [60, 20], [60, 80], [10, 80]]),
+        SpotZone(spot_id="P-02", polygon=[[100, 20], [150, 20], [150, 80], [100, 80]]),
+    ]
+    counts = export_spot_crops(
+        frame=frame,
+        spots=spots,
+        states={"P-01": "vacant", "P-02": "occupied"},
+        out_dir=tmp_path,
+        prefix="sample_000000",
+    )
+    assert counts == {"vacant": 1, "occupied": 1}
+    assert (tmp_path / "empty" / "sample_000000_P-01.jpg").is_file()
+    assert (tmp_path / "not_empty" / "sample_000000_P-02.jpg").is_file()
 
 
 def test_build_test_manifest_and_benchmark_yolo_predictor(tmp_path: Path, monkeypatch):
@@ -29,7 +49,7 @@ def test_build_test_manifest_and_benchmark_yolo_predictor(tmp_path: Path, monkey
         writer.write(np.full((100, 200, 3), i * 40, dtype=np.uint8))
     writer.release()
 
-    manifest_path = build_test_manifest(
+    manifest_path = build_dataset(
         video_path=video_path,
         mask_path=mask_path,
         out_dir=tmp_path / "dataset",
@@ -38,6 +58,19 @@ def test_build_test_manifest_and_benchmark_yolo_predictor(tmp_path: Path, monkey
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert len(manifest["spots"]) == 2
     assert len(manifest["samples"]) == 2
+
+    spots_json = tmp_path / "spots.json"
+    spots_json.write_text(json.dumps({"spots": manifest["spots"]}), encoding="utf-8")
+    manifest_from_spots = build_dataset(
+        video_path=video_path,
+        spots_path=spots_json,
+        out_dir=tmp_path / "dataset_from_spots",
+        num_frames=2,
+        export_crops=True,
+    )
+    assert manifest_from_spots.is_file()
+    assert (tmp_path / "dataset_from_spots" / "empty").is_dir()
+    assert (tmp_path / "dataset_from_spots" / "not_empty").is_dir()
 
     class _FakeYOLO:
         def __init__(self, **_kwargs):
@@ -97,3 +130,78 @@ def test_evaluation_gate_f1_threshold_r15(tmp_path: Path):
         register_on_pass=False,
     )
     assert restored_run_id is not None
+
+
+def test_train_cnn_and_evaluate_with_cnn_predictor(tmp_path: Path):
+    # Create distinct synthetic crops (dark=empty, bright=not_empty) + matching full test frame
+    data_dir = tmp_path / "cnn_dataset"
+    (data_dir / "empty").mkdir(parents=True)
+    (data_dir / "not_empty").mkdir(parents=True)
+    (data_dir / "frames").mkdir(parents=True)
+
+    for idx in range(8):
+        cv2.imwrite(str(data_dir / "empty" / f"e_{idx}.jpg"), np.full((32, 32, 3), 15, dtype=np.uint8))
+        cv2.imwrite(str(data_dir / "not_empty" / f"o_{idx}.jpg"), np.full((32, 32, 3), 240, dtype=np.uint8))
+
+    weights_path = tmp_path / "parking_cnn_best.pt"
+    summary = train_cnn(
+        data_dir=data_dir,
+        out_path=weights_path,
+        epochs=12,
+        batch_size=4,
+        lr=1e-2,
+        img_size=32,
+        seed=42,
+    )
+    assert weights_path.is_file()
+    assert summary.best_val_f1 >= 0.90
+
+    frame = np.full((100, 200, 3), 15, dtype=np.uint8)
+    frame[20:80, 100:150] = 240
+    cv2.imwrite(str(data_dir / "frames" / "frame_000000.jpg"), frame)
+
+    manifest_path = data_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "spots": [
+                    {"spot_id": "P-01", "polygon": [[10, 20], [60, 20], [60, 80], [10, 80]]},
+                    {"spot_id": "P-02", "polygon": [[100, 20], [150, 20], [150, 80], [100, 80]]},
+                ],
+                "samples": [
+                    {
+                        "image_path": "frames/frame_000000.jpg",
+                        "labels": {"P-01": "vacant", "P-02": "occupied"},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    predictor = CNNPredictor(str(weights_path))
+    assert predictor.predict(frame, []) == []
+
+    mlflow_uri = tmp_path.joinpath("mlruns").as_uri()
+    res = evaluate_manifest(
+        manifest_path=manifest_path,
+        model_path=str(weights_path),
+        predictor_type="cnn",
+        tracking_uri=mlflow_uri,
+        model_name="parking-models",
+        register_on_pass=True,
+        model_tag="synthetic-cnn-v1",
+    )
+    assert res.f1_occupied >= 0.90
+    assert res.passed_gate is True
+    assert res.run_id is not None
+
+    from mlflow.tracking import MlflowClient
+
+    client = MlflowClient(tracking_uri=mlflow_uri)
+    mv = client.get_model_version_by_alias("parking-models", "champion")
+    assert mv.tags["predictor_type"] == "cnn"
+    assert mv.tags["model_family"] == "ParkingCNN"
+    assert mv.tags["model_file"] == "parking_cnn_best.pt"
+    assert mv.tags["label"] == "synthetic-cnn-v1"
+    assert "ParkingCNN (parking_cnn_best.pt)" in (mv.description or "")

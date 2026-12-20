@@ -39,7 +39,7 @@ image::7_1_deployment.png[Vue de déploiement, width=100%]
 
 === Outils exécutés localement sur la machine hôte (`uv run`)
 
-* **`models_training` (`dataset.py`, `evaluate.py`) :** s'exécute directement via `uv run python -m models_training...` sur l'hôte pour préparer les manifestes de test, évaluer `YOLOPredictor` et pousser les runs/modèles `@champion` vers `http://localhost:5001`.
+* **`models_training` (`build_dataset.py`, `train.py`, `evaluate.py`) :** s'exécute directement via `uv run python -m models_training...` sur l'hôte pour générer `frames/`, les vignettes `empty/` / `not_empty/` et `manifest.json`, entraîner `ParkingCNN`, évaluer `YOLOPredictor` ou `CNNPredictor` et pousser les runs/modèles `@champion` vers `http://localhost:5001`.
 * **`desktop_front_app/` & `vision_service.spot_helpers` :** application desktop externe CustomTkinter (`uv run --no-sync start:app` ou `uv run start:app`, écran login + sections `Draw Spots` & `Live Occupancy`, consommant uniquement `@champion` via `registry.py`) et utilitaire CLI headless (`uv run python -m vision_service.spot_helpers --load-mask ...`) exécutés localement sur la machine hôte. Lors de l'utilisation de `start:app`, seuls les 5 services Docker principaux (`docker compose up -d postgres mosquitto mlflow grafana backend-api`) doivent tourner afin que `vision-service` ne publie pas d'observations concurrentes sur MQTT ; le démarrage complet (`docker compose up -d`) reste dédié au mode headless sans interface desktop. Aucun code UI frontend n'est embarqué dans le conteneur `vision-service`.
 
 [NOTE]
