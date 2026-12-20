@@ -89,33 +89,7 @@ services:
     ports:
       - "8000:8000"
 
-  vision-service:
-    build:
-      context: .
-      dockerfile: vision_service/Dockerfile
-    image: smart_parking_vision:local
-    container_name: smart_parking_vision
-    restart: unless-stopped
-    depends_on:
-      backend-api:
-        condition: service_started
-      mosquitto:
-        condition: service_started
-      mlflow:
-        condition: service_started
-    environment:
-      VIDEO_SOURCE_TYPE: ${VIDEO_SOURCE_TYPE:-mp4}
-      VIDEO_SOURCE_URI: ${VIDEO_SOURCE_URI:-/data/videos/sample.mp4}
-      SAVE_ANNOTATED_VIDEO: ${SAVE_ANNOTATED_VIDEO:-false}
-      BACKEND_API_URL: http://backend-api:8000
-      MQTT_HOST: mosquitto
-      MQTT_PORT: 1883
-      MLFLOW_TRACKING_URI: http://mlflow:5000
-      MLFLOW_MODEL_NAME: ${MLFLOW_MODEL_NAME:-parking-models}
-      MLFLOW_MODEL_ALIAS: ${MLFLOW_MODEL_ALIAS:-champion}
-    volumes:
-      - ./data:/data
-
+  
 volumes:
   pg_data:
   mosquitto_data:
