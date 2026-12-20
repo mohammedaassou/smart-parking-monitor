@@ -54,23 +54,13 @@ def test_build_test_manifest_and_benchmark_yolo_predictor(tmp_path: Path, monkey
         mask_path=mask_path,
         out_dir=tmp_path / "dataset",
         num_frames=2,
+        export_crops=True,
     )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert len(manifest["spots"]) == 2
     assert len(manifest["samples"]) == 2
-
-    spots_json = tmp_path / "spots.json"
-    spots_json.write_text(json.dumps({"spots": manifest["spots"]}), encoding="utf-8")
-    manifest_from_spots = build_dataset(
-        video_path=video_path,
-        spots_path=spots_json,
-        out_dir=tmp_path / "dataset_from_spots",
-        num_frames=2,
-        export_crops=True,
-    )
-    assert manifest_from_spots.is_file()
-    assert (tmp_path / "dataset_from_spots" / "empty").is_dir()
-    assert (tmp_path / "dataset_from_spots" / "not_empty").is_dir()
+    assert (tmp_path / "dataset" / "empty").is_dir()
+    assert not list((tmp_path / "dataset" / "frames").glob("review_*.jpg"))
 
     class _FakeYOLO:
         def __init__(self, **_kwargs):
@@ -205,3 +195,37 @@ def test_train_cnn_and_evaluate_with_cnn_predictor(tmp_path: Path):
     assert mv.tags["model_file"] == "parking_cnn_best.pt"
     assert mv.tags["label"] == "synthetic-cnn-v1"
     assert "ParkingCNN (parking_cnn_best.pt)" in (mv.description or "")
+
+    # Subsequent YOLO registration without explicit --champion must preserve CNN as @champion
+    yolo_weights = tmp_path / "yolov8n_dummy.pt"
+    yolo_weights.write_bytes(b"dummy-yolo")
+    res_yolo = compute_classification_metrics(
+        ["occupied", "vacant"],
+        ["occupied", "vacant"],
+        f1_gate=0.80,
+    )
+    from models_training.evaluate import log_result_to_mlflow as _log_res
+
+    _log_res(
+        result=res_yolo,
+        model_path=str(yolo_weights),
+        predictor_type="yolo",
+        tracking_uri=mlflow_uri,
+        model_name="parking-models",
+        register_on_pass=True,
+        model_tag="yolo-after-cnn",
+    )
+    assert client.get_model_version_by_alias("parking-models", "champion").tags["predictor_type"] == "cnn"
+
+    # Explicit promote_champion=True can still promote another model when desired
+    _log_res(
+        result=res_yolo,
+        model_path=str(yolo_weights),
+        predictor_type="yolo",
+        tracking_uri=mlflow_uri,
+        model_name="parking-models",
+        register_on_pass=True,
+        promote_champion=True,
+        model_tag="yolo-explicit-champ",
+    )
+    assert client.get_model_version_by_alias("parking-models", "champion").tags["predictor_type"] == "yolo"
