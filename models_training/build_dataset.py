@@ -9,7 +9,7 @@ import numpy as np
 
 from vision_service.annotator import FrameAnnotator
 from vision_service.predictors import SpotZone, YOLOPredictor, crop_spot_bgr
-from vision_service.spot_helpers import extract_spots_from_mask
+from vision_service.spot_helpers import extract_spots_from_mask, read_spots_json
 
 
 def export_spot_crops(
@@ -52,11 +52,7 @@ def load_spots_definition(
 ) -> tuple[list[dict], int | None, int | None]:
     """Load parking spot polygons uniformly from either `spots.json` or binary `mask.png`."""
     if spots_path is not None:
-        raw = json.loads(spots_path.read_text(encoding="utf-8"))
-        items = raw["spots"] if isinstance(raw, dict) and "spots" in raw else raw
-        spots_raw = [{"spot_id": s["spot_id"], "polygon": s["polygon"]} for s in items]
-        width = raw.get("frame_width") if isinstance(raw, dict) else None
-        height = raw.get("frame_height") if isinstance(raw, dict) else None
+        spots_raw, width, height = read_spots_json(spots_path)
         if (width is None or height is None) and default_size is not None:
             width, height = default_size
         return spots_raw, width, height
@@ -72,7 +68,7 @@ def _select_frame_indices(total_frames: int, num_frames: int, frame_step: int | 
     if frame_step is not None and frame_step > 0:
         return list(range(0, total_frames, frame_step))
     count = max(1, min(num_frames, total_frames))
-    return sorted({int(i * (total_frames - 1) / max(1, count - 1)) for i in range(count)})
+    return sorted(set(np.linspace(0, max(0, total_frames - 1), count, dtype=int).tolist()))
 
 
 def build_dataset(

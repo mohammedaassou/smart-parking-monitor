@@ -1,3 +1,4 @@
+from collections import Counter
 from typing import Any
 
 from sqlalchemy import desc, func, select, text
@@ -174,9 +175,10 @@ class ParkingRepository:
         """Compute current occupancy snapshot directly from PostgreSQL (R3, R9)."""
         spot_entries = self._fetch_latest_spot_rows(parking_id)
 
-        occupied = sum(1 for s in spot_entries if s["state"] == "occupied")
-        vacant = sum(1 for s in spot_entries if s["state"] == "vacant")
-        unknown = sum(1 for s in spot_entries if s["state"] == "unknown")
+        counts = Counter(s["state"] for s in spot_entries)
+        occupied = counts["occupied"]
+        vacant = counts["vacant"]
+        unknown = counts["unknown"]
         total = len(spot_entries)
 
         # Never count unknown as vacant; rate is unavailable if any spot is unknown (R9)

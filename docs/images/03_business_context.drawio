@@ -13,13 +13,13 @@
         <mxCell id="c_ml_i" value="" style="shape=component;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
           <mxGeometry as="geometry" x="18" y="42" width="22" height="18" />
         </mxCell>
-        <mxCell id="c_ml" value="+ ml-pipeline &amp; mlflow (@champion)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+        <mxCell id="c_ml" value="+ models_training &amp; mlflow (@champion)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
           <mxGeometry as="geometry" x="46" y="38" width="260" height="26" />
         </mxCell>
         <mxCell id="c_vis_i" value="" style="shape=component;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
           <mxGeometry as="geometry" x="18" y="78" width="22" height="18" />
         </mxCell>
-        <mxCell id="c_vis" value="+ vision-service (SpotPredictor)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
+        <mxCell id="c_vis" value="+ vision_service &amp; desktop_front_app" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;" parent="sys" vertex="1">
           <mxGeometry as="geometry" x="46" y="74" width="260" height="26" />
         </mxCell>
         <mxCell id="c_api_i" value="" style="shape=component;fillColor=#D1FAE5;strokeColor=#059669;strokeWidth=1;jettyWidth=6;jettyHeight=4;html=1;" parent="sys" vertex="1">
@@ -64,7 +64,7 @@
         <mxCell id="f_cam" value="Vidéos .mp4 + mask.png&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="frame" edge="1" source="ext_cam" target="sys">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="f_adm" value="draw_spots.py, Auth /docs,&#10;zones &amp; seuils&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.25;" parent="frame" edge="1" source="act_admin" target="sys">
+        <mxCell id="f_adm" value="desktop_front_app, Auth /docs,&#10;zones &amp; seuils&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.25;" parent="frame" edge="1" source="act_admin" target="sys">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
         <mxCell id="f_prof" value="Consulte MLflow (F1, matrices)&#10;&amp; .mp4 annoté&#10;«flow»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0F172A;strokeWidth=1.2;endArrow=open;endFill=0;endSize=8;fontSize=10;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.5;entryX=0;entryY=0.78;" parent="frame" edge="1" source="act_prof" target="sys">

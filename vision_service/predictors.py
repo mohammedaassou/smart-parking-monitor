@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 import numpy as np
+from shapely import STRtree
 from shapely.geometry import Polygon, box
 
 # Supported vehicle class names across COCO (angled CCTV) and DOTAv1 OBB (aerial top-down)
@@ -104,30 +105,30 @@ class ZoneIoUMatcher:
         self.iou_threshold = iou_threshold
         self.overlap_mode = overlap_mode
 
-    # Prebuild geometries once and reject non-overlapping bounding boxes before Shapely intersection.
+    # Prebuild geometries once and query a Shapely STRtree for intersecting vehicles.
     def match(
         self,
         spots: list[SpotZone],
         detections: list[VehicleDetection],
     ) -> list[SpotPrediction]:
-        prepared_dets: list[tuple[Polygon, tuple[float, float, float, float], float]] = []
+        veh_geoms: list[Polygon] = []
+        veh_confs: list[float] = []
         for det in detections:
             veh_geom = _to_vehicle_polygon(det.bbox, det.polygon)
             if veh_geom is not None:
-                prepared_dets.append((veh_geom, veh_geom.bounds, det.confidence))
+                veh_geoms.append(veh_geom)
+                veh_confs.append(det.confidence)
 
+        tree = STRtree(veh_geoms) if veh_geoms else None
         predictions: list[SpotPrediction] = []
         for spot in spots:
             best_score = 0.0
             best_conf = 0.0
-            spot_geom = _to_valid_polygon(spot.polygon) if prepared_dets else None
-            if spot_geom is not None:
-                sx1, sy1, sx2, sy2 = spot_geom.bounds
+            spot_geom = _to_valid_polygon(spot.polygon) if tree is not None else None
+            if spot_geom is not None and tree is not None:
                 spot_area = spot_geom.area
-                for veh_geom, (vx1, vy1, vx2, vy2), det_conf in prepared_dets:
-                    # Fast AABB guard avoids >99% of Shapely polygon intersections on large lots.
-                    if sx2 <= vx1 or vx2 <= sx1 or sy2 <= vy1 or vy2 <= sy1:
-                        continue
+                for idx in tree.query(spot_geom, predicate="intersects"):
+                    veh_geom = veh_geoms[idx]
                     inter_area = spot_geom.intersection(veh_geom).area
                     if inter_area <= 0:
                         continue
@@ -138,7 +139,7 @@ class ZoneIoUMatcher:
                         score = float(inter_area / union_area) if union_area > 0 else 0.0
                     if score > best_score:
                         best_score = score
-                        best_conf = det_conf
+                        best_conf = veh_confs[idx]
 
             state: Literal["occupied", "vacant"] = (
                 "occupied" if best_score >= self.iou_threshold else "vacant"

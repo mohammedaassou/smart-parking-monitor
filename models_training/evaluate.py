@@ -12,6 +12,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    confusion_matrix,
+    precision_recall_fscore_support,
+)
 
 from vision_service.cnn_predictor import CNNPredictor
 from vision_service.predictors import SpotPredictor, SpotZone, YOLOPredictor
@@ -35,49 +41,38 @@ def compute_classification_metrics(
     y_pred: list[str],
     f1_gate: float = F1_GATE_DEFAULT,
 ) -> EvaluationResult:
-    """Compute Precision, Recall, F1 (`occupied`), and confusion matrix for the R15 gate."""
+    """Compute Precision, Recall, F1 (`occupied`), and 2x2 confusion matrix via scikit-learn."""
     if not y_true or len(y_true) != len(y_pred):
         raise ValueError("y_true and y_pred must be non-empty and of equal length")
 
-    yt = [1 if label == "occupied" else 0 for label in y_true]
-    yp = [1 if label == "occupied" else 0 for label in y_pred]
-
-    tp = sum(1 for a, b in zip(yt, yp) if a == 1 and b == 1)
-    fp = sum(1 for a, b in zip(yt, yp) if a == 0 and b == 1)
-    fn = sum(1 for a, b in zip(yt, yp) if a == 1 and b == 0)
-    tn = sum(1 for a, b in zip(yt, yp) if a == 0 and b == 0)
-
-    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    f1 = (2 * prec * rec) / (prec + rec) if (prec + rec) > 0 else 0.0
+    prec, rec, f1, _ = precision_recall_fscore_support(
+        y_true,
+        y_pred,
+        pos_label="occupied",
+        average="binary",
+        zero_division=0.0,
+    )
+    cm = confusion_matrix(y_true, y_pred, labels=["vacant", "occupied"]).tolist()
+    f1_val = float(f1)
 
     return EvaluationResult(
-        precision=round(prec, 4),
-        recall=round(rec, 4),
-        f1_occupied=round(f1, 4),
-        passed_gate=f1 >= f1_gate,
-        confusion_matrix=[[tn, fp], [fn, tp]],
-        total_spots_evaluated=len(yt),
+        precision=round(float(prec), 4),
+        recall=round(float(rec), 4),
+        f1_occupied=round(f1_val, 4),
+        passed_gate=f1_val >= f1_gate,
+        confusion_matrix=cm,
+        total_spots_evaluated=len(y_true),
     )
 
 
 def save_confusion_matrix_plot(cm: list[list[int]], out_path: Path) -> Path:
-    """Render confusion matrix PNG (`0 = vacant`, `1 = occupied`) for MLflow artifacts."""
+    """Render confusion matrix PNG (`vacant` vs `occupied`) using scikit-learn."""
     fig, ax = plt.subplots(figsize=(4.5, 4.0))
-    im = ax.imshow(cm, cmap="Blues")
-    fig.colorbar(im, ax=ax)
-
-    labels = ["vacant", "occupied"]
-    ax.set_xticks([0, 1], labels=labels)
-    ax.set_yticks([0, 1], labels=labels)
-    ax.set_xlabel("Predicted")
-    ax.set_ylabel("Actual")
+    ConfusionMatrixDisplay(
+        confusion_matrix=np.asarray(cm),
+        display_labels=["vacant", "occupied"],
+    ).plot(ax=ax, cmap="Blues", values_format="d")
     ax.set_title("Parking Occupancy Confusion Matrix")
-
-    for i in range(2):
-        for j in range(2):
-            ax.text(j, i, str(cm[i][j]), ha="center", va="center", color="black", fontsize=12)
-
     fig.tight_layout()
     fig.savefig(out_path, dpi=150)
     plt.close(fig)

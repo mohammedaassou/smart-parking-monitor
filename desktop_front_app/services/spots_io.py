@@ -1,12 +1,10 @@
 """Spot loading, binary mask import, local persistence, and PostgreSQL sync."""
 from __future__ import annotations
 
-import json
-import logging
 from pathlib import Path
+from typing import Any
 
 import cv2
-import httpx
 import numpy as np
 
 from desktop_front_app.state import AppState, append_spot_rect
@@ -14,31 +12,15 @@ from vision_service.config import VisionSettings
 from vision_service.predictors import SpotZone
 from vision_service.spot_helpers import (
     extract_spots_from_mask,
+    load_spot_zones,
     persist_spots,
-    save_spots_locally,
+    push_spots_to_backend,
 )
-
-logger = logging.getLogger(__name__)
 
 
 def load_initial_spots(backend_url: str, video_path: Path) -> list[SpotZone]:
     """Load active spots from backend API, falling back to local `spots.json`."""
-    try:
-        with httpx.Client(timeout=3.0) as client:
-            resp = client.get(f"{backend_url.rstrip('/')}/api/spots")
-            resp.raise_for_status()
-            items = resp.json()
-            if items:
-                return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
-    except (httpx.HTTPError, ValueError, KeyError) as exc:
-        logger.info("Backend spots unavailable (%s); checking local spots.json", exc)
-
-    local_file = video_path.parent / "spots.json"
-    if local_file.is_file():
-        raw = json.loads(local_file.read_text(encoding="utf-8"))
-        items = raw["spots"] if isinstance(raw, dict) and "spots" in raw else raw
-        return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
-    return []
+    return load_spot_zones(backend_url, fallback_dir=video_path.parent)
 
 
 def read_first_frame(video_path: Path) -> np.ndarray:
@@ -80,12 +62,7 @@ class SpotsIOService:
             out_dir = self.state.video_path.parent
             token = self.state.auth_token
 
-        if auto_push and token:
-            spots_path, mask_path = save_spots_locally(spots_copy, out_dir, frame_width, frame_height)
-            synced = self._push_with_token(spots_copy, token)
-            return spots_path, mask_path, synced
-
-        spots_path, mask_path, synced = persist_spots(
+        return persist_spots(
             spots=spots_copy,
             out_dir=out_dir,
             frame_width=frame_width,
@@ -94,32 +71,22 @@ class SpotsIOService:
             username=self.cfg.admin_username,
             password=self.cfg.admin_password,
             auto_push=auto_push,
+            token=token,
         )
-        return spots_path, mask_path, synced
 
     def _push_with_token(
         self,
         spots: list[dict],
         token: str,
-        http_client: httpx.Client | None = None,
+        http_client: Any = None,
     ) -> bool:
         """Push updated spots with the logged-in user's JWT so backend R14 permissions are enforced."""
-        base = self.cfg.backend_api_url.rstrip("/")
-        own_client = http_client is None
-        client = http_client or httpx.Client(timeout=5.0)
-        try:
-            resp = client.put(
-                f"{base}/api/spots",
-                json={"spots": spots},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            return resp.status_code == 200
-        except httpx.HTTPError as exc:
-            logger.warning("Failed pushing spots with active token (%s); saved locally only", exc)
-            return False
-        finally:
-            if own_client:
-                client.close()
+        return push_spots_to_backend(
+            spots,
+            self.cfg.backend_api_url,
+            http_client=http_client,
+            token=token,
+        )
 
     def add_rect(
         self,

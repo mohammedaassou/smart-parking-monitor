@@ -12,20 +12,19 @@ import numpy as np
 from PIL import Image
 
 from vision_service.predictors import SpotZone, VehicleDetection
+from vision_service.spot_helpers import summarize_occupancy
 
 SectionName = Literal["draw", "live"]
 
 
 def summarize_states(spots: list[SpotZone], states: dict[str, str]) -> tuple[int, int, str]:
     """Compute `(occupied, vacant, rate_label)` without counting unknown spots as vacant (R9)."""
-    occ = sum(1 for s in spots if states.get(s.spot_id) == "occupied")
-    vac = sum(1 for s in spots if states.get(s.spot_id) == "vacant")
-    total = len(spots)
+    total, occ, vac, _, rate = summarize_occupancy(spots, states)
     if total == 0:
         return 0, 0, "No spots"
-    if (occ + vac) < total:
+    if rate is None:
         return occ, vac, "Pending"
-    return occ, vac, f"{round(100.0 * occ / total, 1)}%"
+    return occ, vac, f"{rate}%"
 
 
 def bgr_to_pil_image(frame_bgr: np.ndarray, target_size: tuple[int, int] | None = None) -> Image.Image:

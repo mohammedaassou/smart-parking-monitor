@@ -10,14 +10,14 @@
         <mxCell id="n_cam" value="«storage»&#10;Données Vidéo Locales" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;align=center;spacingTop=6;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="30" y="55" width="225" height="150" />
         </mxCell>
-        <mxCell id="c_cam" value="Vidéos .mp4 + mask.png&#10;&amp; Crops data_/ (empty/occ)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=14;jettyHeight=9;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_cam" vertex="1">
-          <mxGeometry as="geometry" x="20" y="58" width="175" height="66" />
+        <mxCell id="c_cam" value="Vidéos .mp4 + spots.json / mask.png&#10;&amp; vignettes (empty / not_empty)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=9.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_cam" vertex="1">
+          <mxGeometry as="geometry" x="15" y="58" width="192" height="66" />
         </mxCell>
         <mxCell id="n_adm" value="«device»&#10;Poste Admin &amp; ML" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;align=center;spacingTop=6;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="30" y="245" width="225" height="160" />
         </mxCell>
-        <mxCell id="c_adm" value="draw_spots.py, ml_pipeline&#10;&amp; Swagger /docs (Auth)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=14;jettyHeight=9;fillColor=#FFFBEB;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_adm" vertex="1">
-          <mxGeometry as="geometry" x="20" y="62" width="175" height="72" />
+        <mxCell id="c_adm" value="desktop_front_app (start:app),&#10;models_training &amp; /docs (Auth)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=12;jettyHeight=8;spacingLeft=12;fillColor=#FFFBEB;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=9.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_adm" vertex="1">
+          <mxGeometry as="geometry" x="15" y="62" width="192" height="72" />
         </mxCell>
         <mxCell id="n_usr" value="«device»&#10;Navigateur Utilisateur" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;align=center;spacingTop=6;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="30" y="445" width="225" height="165" />
@@ -28,7 +28,7 @@
         <mxCell id="n_srv" value="«executionEnvironment»&#10;Stack Docker Compose (Smart Parking)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;align=center;spacingTop=6;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="335" y="55" width="420" height="560" />
         </mxCell>
-        <mxCell id="c_vis" value="vision-service&#10;(OpenCV + @champion)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=14;jettyHeight=9;fillColor=#EFF6FF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_srv" vertex="1">
+        <mxCell id="c_vis" value="vision-service&#10;(OpenCV + @champion YOLO/CNN)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=14;jettyHeight=9;fillColor=#EFF6FF;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_srv" vertex="1">
           <mxGeometry as="geometry" x="24" y="70" width="165" height="76" />
         </mxCell>
         <mxCell id="c_mlf" value="MLflow Server (:5001)&#10;(--serve-artifacts)" style="shape=component;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;jettyWidth=14;jettyHeight=9;fillColor=#FFFBEB;strokeColor=#0F172A;strokeWidth=1.3;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="n_srv" vertex="1">
@@ -90,10 +90,11 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_api_res" value="REST HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=none;endFill=0;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" parent="frame" edge="1" source="c_api" target="c_res">
-          <mxGeometry as="geometry" relative="1">
+        <mxCell id="e_api_res" value="REST HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=none;endFill=0;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;labelBorderColor=none;exitX=1;exitY=0.8;entryX=0;entryY=0.5;" parent="frame" edge="1" source="c_api" target="c_res">
+          <mxGeometry x="0.35" as="geometry" relative="1">
             <Array as="points">
-              <mxPoint x="441" y="485" />
+              <mxPoint x="550" y="440" />
+              <mxPoint x="550" y="485" />
               <mxPoint x="785" y="485" />
               <mxPoint x="785" y="401" />
             </Array>

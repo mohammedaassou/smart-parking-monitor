@@ -10,7 +10,7 @@ import numpy as np
 from PIL import ImageTk
 
 from desktop_front_app.services.spots_io import SpotsIOService, read_first_frame
-from desktop_front_app.state import AppState, bgr_to_pil_image
+from desktop_front_app.state import AppState, bgr_to_pil_image, fit_frame_size
 
 
 def compute_canvas_geometry(
@@ -20,10 +20,9 @@ def compute_canvas_geometry(
     max_height: int = 520,
 ) -> tuple[int, int, float]:
     """Fit frame inside preview bounds preserving aspect ratio so pointer mapping stays 1:1."""
-    if frame_width <= 0 or frame_height <= 0:
-        raise ValueError("Frame dimensions must be positive")
-    scale = min(max_width / float(frame_width), max_height / float(frame_height))
-    return max(1, round(frame_width * scale)), max(1, round(frame_height * scale)), scale
+    disp_w, disp_h = fit_frame_size(frame_width, frame_height, max_width, max_height)
+    scale = min(max(1, max_width) / float(frame_width), max(1, max_height) / float(frame_height))
+    return disp_w, disp_h, scale
 
 
 def canvas_rect_to_frame_rect(

@@ -19,7 +19,7 @@
         <mxCell id="e_l1" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_acc" target="l1">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l2" value="Benchmark YOLO vs CNN &amp; MLflow sans fuite (TC4)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l2" value="Benchmark YOLO vs ParkingCNN &amp; MLflow sans fuite (TC4)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="58" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l2" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_acc" target="l2">
@@ -43,7 +43,7 @@
         <mxCell id="e_l4" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_lat" target="l4">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="q_rel" value="Fiabilité (R9–R12, R17)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#BAE6FD;strokeColor=#0284C7;strokeWidth=1.5;fontSize=12;fontStyle=1;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="q_rel" value="Fiabilité (R9 à R12, R17)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;fillColor=#BAE6FD;strokeColor=#0284C7;strokeWidth=1.5;fontSize=12;fontStyle=1;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="265" y="240" width="195" height="38" />
         </mxCell>
         <mxCell id="e_q_rel" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=2.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_root" target="q_rel">
@@ -91,7 +91,7 @@
         <mxCell id="e_l9" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_rep" target="l9">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="l10" value="Gestion unifiée uv (pyproject.toml) + tests pytest" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
+        <mxCell id="l10" value="uv (pyproject.toml / uv.lock) &amp; tests pytest" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#0F172A;fontFamily=Helvetica;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="520" y="441" width="430" height="28" />
         </mxCell>
         <mxCell id="e_l10" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=none;endFill=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" edge="1" source="q_rep" target="l10">

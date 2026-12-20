@@ -1,46 +1,46 @@
 [[section-quality-requirements]]
-== Exigences de Qualité
+== Exigences de qualité
 
-Cette section décline les exigences de qualité (`R15`–`R18`) et de sécurité/fiabilité en arbre de qualité et scénarios de test vérifiables (`OC3`).
+Cette section relie les objectifs de qualité (`R15` à `R18`), la sécurité et la fiabilité à des scénarios de test concrets (`OC3`).
 
 === Arbre de qualité
 
 .Arbre de qualité du système Smart Parking
 image::10_1_quality_tree.png[Arbre de qualité, width=100%]
 
-=== Scénarios d'évaluation et critères d'acceptation
+=== Scénarios d'évaluation et critères de validation
 
 [cols="1,2,3,3", options="header"]
 |===
-| Réf. | Attribut qualité | Scénario de test | Critère de validation attendu
+| Réf. | Qualité visée | Scénario de test | Critère attendu
 
 | `R15`
-| **Précision & Évaluation DL**
-| Préparer un manifeste annoté vérifié (`models_training/build_dataset.py`) et évaluer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt` + `IoU` via `models_training/evaluate.py`, `TC4`) dans **MLflow**.
-| **F1-score ≥ 0,90** sur `occupied` pour le modèle promu `@champion`, avec `Precision`, `Recall` et `confusion_matrix.png` archivés dans MLflow.
+| Précision et évaluation DL
+| Construire un manifeste vérifié (`models_training/build_dataset.py`) et comparer `YOLOPredictor` (`yolov8n-obb.pt` / `yolov8n.pt`) et `CNNPredictor` (`ParkingCNN`) via `models_training/evaluate.py` (`TC4`) dans MLflow.
+| `F1-score >= 0,90` visé sur `occupied` pour `@champion`, avec `Precision`, `Recall` et `confusion_matrix.png` visibles dans MLflow.
 
 | `R16`
-| **Réactivité de traitement**
-| Publier des observations extraites d'une séquence `.mp4` sur MQTT et mesurer la persistance en base PostgreSQL et l'évaluation d'alerte.
-| Enregistrement et évaluation d'alerte en **≤ 3 s** (95 % des cas) et visibilité dans **Grafana** au rafraîchissement (`5 s`).
+| Réactivité
+| Publier les observations d'une vidéo `.mp4` sur MQTT et mesurer le temps jusqu'à l'enregistrement en base et la vérification d'alerte.
+| Enregistrement et évaluation en `3 s` maximum (95 % des cas) et affichage dans Grafana au rafraîchissement (`5 s`).
 
 | `R11`
-| **Anti-spam d'alerte**
-| Faire passer l'occupation de `80 %` à `90 %`, maintenir `hold_seconds`, monter à `100 %`, puis descendre à `85 %` puis `< 80 %`.
-| **1 seul e-mail Resend** émis et journalisé dans `alert_events` ; aucune répétition avant passage sous `reactivation_pct`.
+| Anti-spam d'alerte
+| Faire passer l'occupation de `80 %` à `90 %` pendant `hold_seconds`, monter à `100 %`, descendre à `85 %`, puis repasser sous `80 %`.
+| Un seul e-mail Resend envoyé et noté dans `alert_events` tant que l'occupation ne redescend pas sous `reactivation_pct`.
 
 | `R12`, `R17`
-| **Continuité & Reconnexion MQTT**
-| Redémarrer `mosquitto` pendant `15 s` durant une analyse `.mp4` puis vérifier la reprise des écritures PostgreSQL.
-| Reconnexion automatique `MQTTPublisher` / `MQTTConsumerWorker` sans crash ni fuite mémoire.
+| Continuité et reconnexion MQTT
+| Couper puis relancer `mosquitto` pendant `15 s` durant une lecture `.mp4` et vérifier la reprise des écritures PostgreSQL.
+| `MQTTPublisher` et `MQTTConsumerWorker` se reconnectent automatiquement sans erreur ni perte de stabilité.
 
 | `R14`
-| **Sécurité des accès**
-| Appeler `PUT /api/spots` ou `PUT /api/settings` sans session Admin, puis après authentification sur `POST /auth/login`.
-| Accès anonyme refusé (`HTTP 401/403`) ; modification autorisée uniquement avec un cookie JWT valide.
+| Sécurité des accès
+| Appeler `PUT /api/spots` ou `PUT /api/settings` sans jeton Admin, puis avec un jeton obtenu via `POST /auth/login`.
+| L'appel sans connexion renvoie `HTTP 401` ou `403` ; l'appel avec session Admin réussit.
 
 | `R18`
-| **Reproductibilité**
-| Installer les dépendances dans un environnement propre avec `uv sync`, lancer `uv run pytest` et démarrer `docker compose up -d`.
-| Tous les tests `pytest` passent (`100 %`) et tous les conteneurs (`postgres`, `mosquitto`, `mlflow`, `grafana`, `backend-api`, `vision-service`) démarrent sans étape manuelle cachée.
+| Reproductibilité
+| Installer l'environnement avec `uv sync`, exécuter `uv run pytest` et démarrer `docker compose up -d`.
+| Tous les tests `pytest` passent (`100 %`) et les services (`postgres`, `mosquitto`, `mlflow`, `grafana`, `backend-api`, `vision-service`) démarrent proprement.
 |===

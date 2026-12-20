@@ -1,39 +1,39 @@
 [[section-risks-and-technical-debt]]
-== Risques et Dette Technique
+== Risques et dette technique
 
-Le tableau suivant recense les principaux risques techniques identifiés et leurs mesures d'atténuation :
+Ce tableau liste les principaux risques techniques du projet et la façon de les limiter :
 
 [cols="2,1,1,4", options="header"]
 |===
-| Risque | Probabilité | Impact | Mitigation prévue
+| Risque | Probabilité | Impact | Mesure prévue
 
-| **Changement d'angle caméra ou de résolution**
+| Changement d'angle caméra ou de résolution
 | Moyenne
 | Élevé
-| `1 masque par vue caméra` (`TC1`) : utiliser `desktop_front_app/` (`Draw Spots`) et `vision_service/spot_helpers.py` pour redimensionner/extraire ou redessiner les zones sur la 1ʳᵉ image.
+| Garder la règle d'un masque par vue caméra (`TC1`) : utiliser `desktop_front_app/` (`Draw Spots`) ou `vision_service/spot_helpers.py` pour redessiner ou importer le nouveau masque.
 
-| **Conditions difficiles (nuit, pluie, ombres portées)**
+| Conditions difficiles (nuit, pluie, ombres)
 | Moyenne
 | Élevé
-| Échantillonner des vidéos variées (`TC4`), comparer `yolov8n-obb.pt` / `yolov8n.pt` et ajuster `--conf` / `--iou` / `overlap_mode` dans **MLflow** (`R15`).
+| Tester plusieurs séquences vidéo (`TC4`), comparer `yolov8n-obb.pt`, `yolov8n.pt` et `ParkingCNN`, puis régler `--conf`, `--iou` et `overlap_mode` dans MLflow (`R15`).
 
-| **Auto-évaluation biaisée des labels brouillons**
+| Évaluation faussée sur des labels brouillons
 | Moyenne
 | Élevé
-| Inspecter visuellement les images `review_*.jpg` générées par `models_training/build_dataset.py --prelabel` avant de valider `manifest.json` comme vérité terrain (`TC4`).
+| Toujours vérifier les images `review_*.jpg` générées par `models_training/build_dataset.py` avant d'utiliser `manifest.json` comme référence (`TC4`).
 
-| **Charge CPU élevée sans GPU lors de l'inférence**
+| Charge CPU élevée sans carte graphique
 | Élevée
 | Moyen
-| Utiliser des poids légers (`yolov8n-obb.pt` / `yolov8n.pt`) et ajuster `frame_step` (ex. `15`) ou la cadence de prédiction.
+| Utiliser des modèles légers (`yolov8n-obb.pt`, `yolov8n.pt` ou `ParkingCNN`) et ajuster `frame_step` (par exemple `15`).
 
-| **Croissance du stockage local (vidéos & MLflow)**
+| Taille des fichiers locaux (vidéos et MLflow)
 | Faible
 | Moyen
-| Exclure `data/`, `data_/`, `*.pt` et `mlartifacts/` de Git (`.gitignore`), échantillonner les frames en `.jpg` espacés (`2–5 s`) et limiter la taille des vidéos de démo (`~0,5–2 Go` au total).
+| Ignorer `data/`, `*.pt` et `mlartifacts/` dans `.gitignore`, échantillonner des images espacées et garder des vidéos de démonstration de taille raisonnable.
 
-| **Indisponibilité temporaire de Resend ou Mosquitto**
+| Panne temporaire de Resend ou Mosquitto
 | Faible
 | Moyen
-| Journaliser le statut (`sent`/`dry_run`/`failed`) dans `alert_events` (visible dans Grafana) et activer la reconnexion automatique MQTT (`R12`).
+| Enregistrer le statut (`sent`, `dry_run`, `failed`) dans `alert_events` (visible dans Grafana) et laisser la reconnexion automatique MQTT reprendre les échanges (`R12`).
 |===

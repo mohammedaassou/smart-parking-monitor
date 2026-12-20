@@ -1,11 +1,11 @@
 [[section-crosscutting-concepts]]
-== Concepts Transverses
+== Concepts transverses
 
-Cette section rassemble le modèle de données, le cycle de vie Deep Learning/MLOps, la gestion des masques/stockage et les règles transverses.
+Cette section explique le schéma PostgreSQL, le cycle de vie des modèles dans MLflow et les règles communes de calcul et de sécurité.
 
 === Modèle de données relationnel (PostgreSQL)
 
-Les données persistantes sont centralisées dans **PostgreSQL** (`infra/postgres/init.sql`) selon le schéma Entité-Relation ci-dessous :
+Les tables sont créées dans PostgreSQL (`infra/postgres/init.sql`) selon le schéma ci-dessous :
 
 .Schéma Entité-Relation PostgreSQL
 image::8_1_er_diagram.png[Schéma PostgreSQL, width=100%]
@@ -15,35 +15,35 @@ image::8_1_er_diagram.png[Schéma PostgreSQL, width=100%]
 | Table | Rôle et règles d'intégrité
 
 | `parkings`
-| Identifie le parking surveillé ainsi que le type (`mp4`) et l'URI de la source vidéo.
+| Enregistre le nom du parking, le type de source (`mp4`) et le chemin vidéo.
 
 | `spots`
-| Stocke les zones (`polygon_json`) issues d'un masque caméra avec contrainte d'unicité `UK_parking_spot(parking_id, spot_id)` (`R1`).
+| Enregistre les polygones (`polygon_json`) d'un masque caméra avec la contrainte unique `UK_parking_spot(parking_id, spot_id)` (`R1`).
 
 | `observations`
-| Historise chaque état (`occupied`, `vacant`, `unknown`) avec `session_id`, `video_time_sec` (position dans la vidéo `.mp4`) et `processed_at` (horodatage réel de traitement) afin de distinguer une relecture d'une nouvelle analyse (`R6`).
+| Garde chaque état (`occupied`, `vacant`, `unknown`) avec `session_id`, `video_time_sec` (position dans la vidéo `.mp4`) et `processed_at` (heure réelle de réception) pour distinguer une relecture d'une nouvelle capture (`R6`).
 
 | `alert_rules`
-| Paramètre par parking `threshold_pct`, `hold_seconds`, `reactivation_pct`, `recipient_email` et `is_armed`.
+| Stocke `threshold_pct`, `hold_seconds`, `reactivation_pct`, `recipient_email` et `is_armed` pour chaque parking.
 
 | `alert_events`
-| Journalise chaque alerte déclenchée (`channel = 'resend'`, taux constaté, statut, horodatage), affichable directement dans **Grafana**.
+| Garde la trace de chaque alerte (`channel = 'resend'`, taux constaté, statut, date), affichée ensuite dans Grafana.
 
 | `admin_users`
-| Stocke les comptes administrateurs (`username` unique + `password_hash` `bcrypt`).
+| Stocke les comptes administrateurs (`username` unique et `password_hash` `bcrypt`).
 |===
 
-=== Cycle de vie MLOps YOLO (`models_training` + MLflow)
+=== Cycle de vie des modèles (`models_training` et MLflow)
 
-1. **Un masque par vue caméra (`TC1`) :** toutes les vidéos issues d'un même angle fixe (matin, nuit, pluie) partagent le même `mask.png` / `spots.json`. Un nouveau masque n'est créé (`desktop_front_app` `Draw Spots` ou `spot_helpers.py`) que pour une nouvelle caméra.
-2. **Évaluation sous `YOLOPredictor` :** `build_dataset.py` prépare `frames/`, vignettes (`empty/`, `not_empty/`) et `manifest.json` depuis une vidéo + masque ou `spots.json`, et `evaluate.py` mesure `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt` + `IoU`) sur le même jeu de test.
-3. **Stockage MLflow & Promotion `@champion` (`R15`) :**
+1. Un masque par vue caméra (`TC1`) : toutes les vidéos d'un même angle fixe (matin, nuit, pluie) réutilisent le même fichier `mask.png` ou `spots.json`. Vous créez un nouveau masque (`Draw Spots` ou `spot_helpers.py`) seulement si la caméra bouge.
+2. Préparation et comparaison (`YOLOPredictor` et `CNNPredictor`) : `build_dataset.py` crée `frames/`, `empty/`, `not_empty/` et `manifest.json`. `train.py` peut entraîner `ParkingCNN`, puis `evaluate.py` mesure les deux approches sur le même jeu de test avec `scikit-learn`.
+3. Stockage MLflow et promotion `@champion` (`R15`) :
    * Les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont envoyées au serveur MLflow.
-   * Avec `--serve-artifacts --artifacts-destination /mlflow/artifacts`, les poids `.pt` sont archivés dans le volume Docker `mlflow_data` via HTTP (`mlflow-artifacts:/`), et le meilleur modèle atteignant `F1 ≥ 0,90` est promu **`@champion`** pour être consommé par `vision-service`.
-4. **Budget stockage local (`TC5`) :** les poids légers (`~6 Mo`) et vidéos `.mp4` (`data/videos/`) restent en local et sont exclus de Git via `.gitignore`.
+   * Grâce à `--serve-artifacts --artifacts-destination /mlflow/artifacts`, les poids `.pt` sont gardés dans le volume Docker `mlflow_data` via HTTP (`mlflow-artifacts:/`). Le meilleur modèle atteignant `F1 >= 0,90` obtient l'alias `@champion`.
+4. Contrôle du stockage local (`TC5`) : les poids `.pt` et vidéos `.mp4` (`data/videos/`) restent hors Git grâce au fichier `.gitignore`.
 
-=== Règles transverses d'occupation, d'alertes et de sécurité
+=== Règles communes de calcul, d'alertes et de sécurité
 
-* **Calcul d'occupation (`R3`, `R9`) :** taux = `100 × occupées / total` sur les places connues. Toute place marquée `unknown` n'est jamais comptée comme `vacant` et bloque les alertes globales dans `AlertEngine`.
-* **Hystérésis des alertes (`R5`, `R11`) :** l'e-mail **Resend** n'est envoyé qu'une fois au dépassement de `threshold_pct` (maintenu `hold_seconds`), puis `is_armed` repasse à `false` jusqu'à ce que l'occupation redescende sous `reactivation_pct`.
-* **Sécurité (`R14`) :** les endpoints d'administration (`PUT /api/spots`, `PUT /api/settings`) exigent un cookie JWT valide obtenu après vérification `bcrypt` sur `POST /auth/login`. Les secrets (`.env`) ne sont jamais commités.
+* Calcul d'occupation (`R3`, `R9`) : la fonction partagée `summarize_occupancy()` (`vision_service/spot_helpers.py`) et `ParkingRepository` (`backend/db/repository.py`) comptent les états avec `Counter`. Une place `unknown` n'est jamais comptée comme libre et bloque le calcul de pourcentage ainsi que les alertes dans `AlertEngine`.
+* Hystérésis des alertes (`R5`, `R11`) : l'e-mail Resend part une seule fois quand l'occupation reste au-dessus de `threshold_pct` pendant `hold_seconds`, puis `is_armed` passe à `false` tant que le taux reste supérieur ou égal à `reactivation_pct`.
+* Sécurité (`R14`) : `PUT /api/spots` et `PUT /api/settings` demandent un jeton JWT ou un cookie valide obtenu après vérification `bcrypt` sur `POST /auth/login`.

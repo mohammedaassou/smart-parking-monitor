@@ -1,125 +1,125 @@
 [[section-introduction-and-goals]]
-== Introduction et Objectifs
+== Introduction et objectifs
 
-Le système **Smart Parking Occupancy Detection & Alert System** détermine automatiquement l'occupation des places d'un parking à partir de vidéos enregistrées, met à jour les tableaux de bord **Grafana**, déclenche des alertes e-mail via **Resend** lorsqu'un seuil de capacité est dépassé et archive l'historique d'utilisation dans **PostgreSQL**.
+Le projet Smart Parking Occupancy Detection & Alert System détecte automatiquement si les places d'un parking sont libres ou occupées à partir de vidéos `.mp4`. Il met à jour les tableaux de bord Grafana, envoie un e-mail via Resend quand le parking est presque plein et garde l'historique dans PostgreSQL.
 
 === Vue d'ensemble des exigences
 
-Le système est structuré autour d'une notation unique **`R1` à `R18`** distinguant le cœur académique livré (**V1 — Vidéo enregistrée, Pipeline DL unifié, Grafana & E-mail**) et d'éventuelles extensions temps réel (**V2 — Évolutions futures optionnelles**) :
+Les exigences portent les identifiants `R1` à `R18`. La version V1 couvre le système complet sur vidéos enregistrées, et la version V2 rassemble les futures évolutions pour caméras en direct.
 
-* **V1 — Système cible simplifié (`R1`–`R7`, `R14`–`R18`) :**
-  * Préparation des zones (`1 masque par vue caméra` via `desktop_front_app` / `spot_helpers.py` ou `mask.png`) et analyse de **vidéos enregistrées `.mp4`**.
-  * Évaluation Deep Learning hors-ligne (`models_training/` + **MLflow**) pour `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` en vue aérienne, `yolov8n.pt` en vue CCTV) via le contrat `SpotPredictor` avant promotion **`@champion`** (`F1 ≥ 0,90`).
-  * Architecture backend légère sans interface web HTML/JS personnalisée : API REST **FastAPI** structurée (`api/`, `services/`, `db/`) + bus **MQTT** + persistance **PostgreSQL** + alertes e-mail **Resend** + tableaux de bord **Grafana** (compteurs directs et courbes historiques) + export vidéo `.mp4` annoté optionnel (rectangles verts/rouges).
-* **V2 — Évolutions futures optionnelles (`R8`–`R13`) :** ajout ultérieur de caméras IP/RTSP en direct, détection de perte de flux `> 10 s` (`unknown`), lissage multi-frames (`R10`), reconnexion automatique flux et moyennes pondérées. _(Note : le maintien temporaire et l'hystérésis `R11` sont déjà pris en charge dans `AlertEngine`.)_
+* V1, système livré (`R1` à `R7`, `R14` à `R18`) :
+  * Création des zones de places (1 masque par vue caméra) via `desktop_front_app` (`Draw Spots`), `vision_service/spot_helpers.py` ou un fichier `mask.png` / `spots.json`, puis analyse de vidéos `.mp4`.
+  * Évaluation Deep Learning hors-ligne dans `models_training/` (`build_dataset.py`, `train.py`, `evaluate.py`) avec MLflow pour comparer `YOLOPredictor` (`yolov8n-obb.pt` en vue aérienne, `yolov8n.pt` en vue caméra inclinée) et `CNNPredictor` (`ParkingCNN`) sous le contrat `SpotPredictor`, avant de promouvoir le modèle `@champion` (`F1 >= 0,90`).
+  * Backend léger sans site web HTML/JS maison : API REST FastAPI (`api/`, `services/`, `db/`), bus MQTT Mosquitto, base PostgreSQL, alertes e-mail Resend, tableaux de bord Grafana et export vidéo `.mp4` annoté en vert et rouge.
+* V2, évolutions futures optionnelles (`R8` à `R13`) : ajout de caméras IP/RTSP en direct, détection de coupure de flux de plus de `10 s` (`unknown`), confirmation sur plusieurs images (`R10`), reconnexion vidéo et moyennes pondérées. Le délai de maintien (`hold_seconds`) et l'hystérésis (`R11`) fonctionnent déjà dans `AlertEngine`.
 
-.Exigences fonctionnelles et règles métier (`R1`–`R14`)
+.Exigences fonctionnelles et règles métier (`R1` à `R14`)
 [cols="1,3,1,3", options="header"]
 |===
 | ID | Exigence | Version | Critère d'acceptation
 
 | R1
-| Définir et persister les zones des places (`1 masque par caméra`, section `Draw Spots` de `desktop_front_app/` + `spot_helpers.py` ou API) avec `spot_id` unique, en refusant les doublons.
+| Définir et enregistrer les zones de places (1 masque par caméra via `Draw Spots` dans `desktop_front_app/`, `spot_helpers.py` ou l'API) avec un `spot_id` unique.
 | V1 (Must)
-| Les zones sont rechargées après redémarrage ; tout `spot_id` dupliqué est refusé (`HTTP 400`).
+| Les zones restent présentes après redémarrage et tout `spot_id` en double est refusé (`HTTP 400`).
 
 | R2
-| Analyser une vidéo `.mp4` à angle fixe et attribuer l'état `occupied` ou `vacant` à chaque place via le contrat `SpotPredictor` (`@champion`), avec horodatage.
+| Analyser une vidéo `.mp4` à angle fixe et classer chaque place comme `occupied` ou `vacant` avec le contrat `SpotPredictor` (`@champion`) et un horodatage.
 | V1 (Must)
-| Chaque observation produite contient `spot_id`, `state` (`occupied`/`vacant`) et `observed_at`.
+| Chaque observation contient `spot_id`, `state` (`occupied` ou `vacant`) et `observed_at`.
 
 | R3
-| Afficher dans **Grafana** les places libres, occupées et le taux d'occupation (`100 × occupées / total`), avec export `.mp4` annoté optionnel (rectangles verts/rouges).
+| Afficher dans Grafana les places libres, les places occupées et le taux d'occupation (`100 × occupées / total`), avec export `.mp4` annoté en vert et rouge.
 | V1 (Must)
-| Pour 8 places occupées sur 10, Grafana affiche 8 occupées, 2 libres et 80 % ; la vidéo exportée trace les cadres verts/rouges.
+| Pour 8 places occupées sur 10, Grafana affiche 8 occupées, 2 libres et 80 %, et la vidéo exportée trace les cadres verts et rouges.
 
 | R4
-| Transmettre chaque observation via **MQTT** sans altération (`spot_id`, `state`, `observed_at`) vers le stockage et le moteur d'alerte.
+| Envoyer chaque observation sur MQTT sans changer ses champs (`spot_id`, `state`, `observed_at`) vers la base et le moteur d'alerte.
 | V1 (Must)
-| Une observation publiée sur MQTT est persistée en base et évaluée pour les alertes sans modification de ses champs.
+| Chaque message MQTT reçu est enregistré dans PostgreSQL et vérifié pour les alertes tel quel.
 
 | R5
-| Configurer un seuil d'occupation et émettre une notification e-mail unique (**Resend**, journalisée dans `alert_events`) lors de son franchissement.
+| Régler un seuil d'occupation et envoyer un seul e-mail via Resend (journalisé dans `alert_events`) quand ce seuil est dépassé.
 | V1 (Must)
-| Avec seuil à 90 %, le passage de 80 % à 90 % déclenche 1 e-mail et 1 trace DB ; le maintien à 90 % ne répète pas l'alerte.
+| Avec un seuil à 90 %, passer de 80 % à 90 % envoie 1 e-mail et crée 1 ligne en base ; rester à 90 % ne renvoie pas d'e-mail.
 
 | R6
-| Conserver un historique persistant en base en distinguant parking, session, temps vidéo (`video_time_sec`) et date de traitement (`processed_at`).
+| Enregistrer l'historique en base en séparant le parking, la session, le temps dans la vidéo (`video_time_sec`) et l'heure de traitement (`processed_at`).
 | V1 (Must)
-| Les observations restent consultables après redémarrage ; une relecture vidéo ne se confond pas avec une nouvelle capture.
+| Les données survivent au redémarrage, et rejouer une vidéo ne mélange pas l'ancien et le nouveau passage.
 
 | R7
-| Permettre de consulter l'évolution du taux d'occupation et l'historique des alertes sur une période valide dans **Grafana** (ou `GET /api/history`).
+| Afficher l'évolution de l'occupation et l'historique des alertes sur une période choisie dans Grafana ou via `GET /api/history`.
 | V1 (Must)
-| Le graphique n'affiche que les observations de la période choisie ; une période invalide retourne une erreur explicite (`HTTP 400`).
+| Seules les données de la période demandée apparaissent ; une période invalide renvoie `HTTP 400`.
 
 | R8
-| Analyser un flux vidéo en direct depuis un serveur distant (RTSP/HTTP) ou une caméra IP fixe.
+| Lire un flux vidéo en direct depuis un serveur RTSP/HTTP ou une caméra IP fixe.
 | V2 (Future)
-| Une entrée puis une sortie sur le flux distant sont reflétées dans Grafana.
+| Une entrée puis une sortie sur le flux apparaissent dans Grafana.
 
 | R9
-| Signaler toute perte de flux `> 10 s`, marquer les états périmés comme `unknown` (jamais comptés comme libres) et suspendre les alertes de taux global.
+| Signaler une perte de flux de plus de `10 s`, passer les places à `unknown` (jamais comptées comme libres) et bloquer les alertes globales.
 | V2 (Future / Sûreté active)
-| Si des places sont marquées `unknown`, le calcul de taux est suspendu et aucune alerte Resend n'est émise.
+| Si une place vaut `unknown`, le taux global devient indisponible et aucun e-mail Resend ne part.
 
 | R10
-| Confirmer un changement d'occupation sur un nombre configurable `N` d'observations concordantes successives.
+| Confirmer un changement d'état après `N` images concordantes de suite.
 | V2 (Future)
-| Avec 3 observations requises, un faux positif isolé sur 1 trame ne bascule pas l'état.
+| Avec `N = 3`, une erreur isolée sur 1 image ne change pas l'état de la place.
 
 | R11
-| Gérer une durée de maintien (`hold_seconds`) au-dessus du seuil et un seuil distinct de réactivation (`reactivation_pct`) des alertes.
+| Vérifier une durée de maintien (`hold_seconds`) au-dessus du seuil et un seuil de retour (`reactivation_pct`) pour réactiver l'alerte.
 | V1 / V2 (Must)
-| Avec seuil 90 % maintenu `10 s` et réactivation `< 80 %`, un seul e-mail est envoyé par épisode de saturation.
+| Avec un seuil à 90 % pendant `10 s` et un retour sous 80 %, un seul e-mail part par épisode.
 
 | R12
-| Reprendre automatiquement les échanges interrompus avec le broker MQTT, la base ou la source vidéo.
+| Reconnecter automatiquement le système après une coupure du broker MQTT, de la base ou du flux vidéo.
 | V1 (MQTT) / V2 (Flux)
-| Après coupure de `mosquitto`, la reconnexion automatique reprend l'envoi des observations.
+| Après un arrêt de `mosquitto`, la connexion reprend toute seule et les envois continuent.
 
 | R13
-| Présenter dans Grafana l'occupation moyenne pondérée par la durée, par heure et par jour, en excluant les intervalles `unknown`.
+| Calculer dans Grafana l'occupation moyenne pondérée par la durée, par heure et par jour, sans les périodes `unknown`.
 | V2 (Future)
-| Les moyennes horaires/journalières correspondent au calcul pondéré par durée attendu.
+| Les moyennes horaires et journalières correspondent au calcul pondéré attendu.
 
 | R14
-| Réserver les modifications de configuration (`spots`, source vidéo, seuils d'alerte) aux administrateurs authentifiés (`username` / `password`).
+| Limiter la modification des places, de la source vidéo et des seuils aux administrateurs connectés (`username` et `password`).
 | V1 (Must)
-| Un appel non authentifié à `PUT /api/spots` ou `PUT /api/settings` est refusé (`HTTP 401/403`).
+| Un appel anonyme à `PUT /api/spots` ou `PUT /api/settings` renvoie `HTTP 401` ou `403`.
 |===
 
 [IMPORTANT]
 ====
-**Hors périmètre :** la réservation de places, le paiement, la reconnaissance automatique des plaques d'immatriculation et le développement d'une interface web HTML/JS personnalisée (remplacée par **Grafana** + **Swagger `/docs`**) ne font pas partie de ce système.
+Hors périmètre : la réservation de places, le paiement, la lecture automatique des plaques d'immatriculation et la création d'un site web HTML/JS personnalisé (remplacé par Grafana et Swagger `/docs`) ne font pas partie de ce projet.
 ====
 
 === Objectifs de qualité
 
-Les objectifs de qualité mesurables suivants (`R15`–`R18`) guident les choix d'architecture et servent de critères d'acceptation :
+Les critères suivants (`R15` à `R18`) guident les choix techniques et servent de tests de validation :
 
 [cols="1,2,4,1", options="header"]
 |===
 | ID | Objectif qualité | Motivation et critère mesurable | Version
 
 | R15
-| **Précision & Évaluation DL**
-| Évaluer nos variantes `YOLOPredictor` (**YOLOv8 + IoU** : `yolov8n-obb.pt` / `yolov8n.pt` via `models_training/evaluate.py`) sur un jeu de test vérifié (`models_training/build_dataset.py`) dans **MLflow** ; le modèle `@champion` doit viser **F1-score ≥ 0,90** sur `occupied` (avec Precision, Recall et matrice de confusion).
+| Précision et évaluation DL
+| Comparer `YOLOPredictor` (`yolov8n-obb.pt` ou `yolov8n.pt` + IoU) et `CNNPredictor` (`ParkingCNN`) via `models_training/evaluate.py` sur un jeu de test vérifié (`build_dataset.py`) dans MLflow. Le modèle `@champion` vise un `F1-score >= 0,90` sur `occupied`, avec Precision, Recall et matrice de confusion enregistrés.
 | V1
 
 | R16
-| **Réactivité**
-| Une observation extraite d'une trame `.mp4` doit être persistée en base et éligible aux alertes en **≤ 3 s** (95 % des cas) et visible au rafraîchissement **Grafana** (`5 s`).
+| Réactivité
+| Une observation issue d'une image `.mp4` doit être enregistrée en base et évaluée pour les alertes en `3 s` maximum (95 % des cas), puis visible dans Grafana (rafraîchi toutes les `5 s`).
 | V1
 
 | R17
-| **Stabilité d'exécution**
-| Traiter l'intégralité des séquences vidéo `.mp4` de démonstration sans fuite mémoire ni arrêt inattendu des conteneurs.
+| Stabilité
+| Lire toutes les vidéos `.mp4` de démonstration du début à la fin sans fuite mémoire ni arrêt des conteneurs.
 | V1
 
 | R18
-| **Reproductibilité**
-| Permettre l'installation et l'exécution complètes sur macOS, Windows ou Linux via `uv` (`pyproject.toml`) et **Docker Compose**.
+| Reproductibilité
+| Installer et lancer le projet sur macOS, Windows ou Linux avec `uv` (`pyproject.toml` / `uv.lock`) et Docker Compose.
 | V1
 |===
 
@@ -129,19 +129,19 @@ Les objectifs de qualité mesurables suivants (`R15`–`R18`) guident les choix 
 |===
 | Rôle | Besoins et attentes | Interface principale
 
-| **Conducteur / Opérateur**
-| Consulter rapidement le nombre de places libres, l'occupation par place et le taux global sans code complexe.
-| Tableaux de bord **Grafana** (`localhost:3000`)
+| Conducteur / Opérateur
+| Voir rapidement le nombre de places libres, l'état de chaque place et le taux d'occupation.
+| Tableaux de bord Grafana (`localhost:3000`)
 
-| **Gestionnaire de parking**
-| Suivre l'occupation, analyser les périodes chargées (`R7`), consulter l'historique des alertes et recevoir les e-mails de saturation (`R5`, `R11`).
-| **Grafana** & E-mails **Resend**
+| Gestionnaire de parking
+| Suivre l'occupation, analyser les périodes chargées (`R7`), consulter l'historique et recevoir les e-mails d'alerte (`R5`, `R11`).
+| Grafana et e-mails Resend
 
-| **Administrateur**
-| S'authentifier (`username` / `password`, `R14`), dessiner le masque caméra dans `desktop_front_app/` (`Draw Spots`), charger les zones (`R1`), choisir la vidéo `.mp4` et régler les seuils.
-| App desktop `desktop_front_app/` + **FastAPI Swagger UI** (`localhost:8000/docs`)
+| Administrateur
+| Se connecter (`R14`), dessiner le masque caméra dans `desktop_front_app/` (`Draw Spots`), importer les zones (`R1`), choisir la vidéo `.mp4` et régler les seuils.
+| Application `desktop_front_app/` (`start:app`) et FastAPI Swagger UI (`localhost:8000/docs`)
 
-| **Professeur / Évaluateur (Deep Learning)**
-| Vérifier la méthodologie DL (préparation des manifestes vérifiés, évaluation `YOLOPredictor` + `IoU`, métriques Precision/Recall/F1, matrice de confusion et registre `@champion`) et la démonstration exécutable.
-| **MLflow UI** (`localhost:5001`), **Grafana**, app `start:app` / `.mp4` annoté et documentation
+| Professeur / Évaluateur (Deep Learning)
+| Vérifier la préparation des données (`build_dataset.py`), l'entraînement (`train.py`), l'évaluation (`YOLOPredictor` / `CNNPredictor`), les métriques MLflow (`@champion`) et la démonstration vidéo.
+| MLflow UI (`localhost:5001`), Grafana, `start:app`, `.mp4` annoté et documentation
 |===

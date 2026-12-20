@@ -1,18 +1,18 @@
 [[section-context-and-scope]]
-== Contexte et Périmètre
+== Contexte et périmètre
 
-Cette section délimite la frontière du système Smart Parking vis-à-vis des utilisateurs, des fichiers vidéo, du pipeline Deep Learning et des services externes.
+Cette section montre comment le système fonctionne avec ses utilisateurs, les vidéos locales, le pipeline Deep Learning et les services externes.
 
 === Contexte métier
 
 .Contexte métier du système Smart Parking
 image::03_business_context.png[Contexte métier, width=100%]
 
-* **Fichiers Vidéo `.mp4` & Masque Caméra :** fournissent les séquences enregistrées par parking (`1 masque par vue caméra`, créé ou extrait via `desktop_front_app/` et `spot_helpers.py`).
-* **Administrateur :** se connecte dans `desktop_front_app/` (`POST /auth/login`), dessine les zones dans la section `Draw Spots` (sauvegardées via `PUT /api/spots`), sélectionne la vidéo active et configure les seuils d'alerte (`R1`, `R14`).
-* **Conducteur / Gestionnaire :** consulte la disponibilité en quasi temps réel (places libres, occupées, taux `%`), l'historique par période (`R7`) et le journal des alertes dans **Grafana** (`localhost:3000`).
-* **Professeur / Évaluateur :** inspecte les métriques (`Precision`, `Recall`, `F1-score`) et les matrices de confusion des modèles YOLO (`yolov8n.pt`, `yolov8n-obb.pt`) dans **MLflow** (`localhost:5001`), et vérifie visuellement le fichier `.mp4` annoté généré.
-* **Resend (service e-mail externe) :** reçoit les appels API du backend pour envoyer un e-mail au gestionnaire lors d'un dépassement durable de capacité (`R5`, `R11`).
+* Fichiers vidéo `.mp4` et masque caméra : fournissent les séquences enregistrées du parking (1 masque par vue caméra, préparé via `desktop_front_app/` et `spot_helpers.py`).
+* Administrateur : se connecte dans `desktop_front_app/` (`POST /auth/login`), dessine les places dans `Draw Spots` (enregistrées via `PUT /api/spots`), choisit la vidéo active et règle les seuils d'alerte (`R1`, `R14`).
+* Conducteur / Gestionnaire : consulte les places libres, les places occupées, le taux `%`, l'historique par période (`R7`) et le journal des alertes dans Grafana (`localhost:3000`).
+* Professeur / Évaluateur : vérifie les métriques (`Precision`, `Recall`, `F1-score`) et les matrices de confusion de `YOLOPredictor` et `CNNPredictor` dans MLflow (`localhost:5001`), ainsi que la vidéo `.mp4` annotée.
+* Resend (service e-mail externe) : reçoit les requêtes du backend pour envoyer un e-mail au gestionnaire quand le parking atteint le seuil configuré (`R5`, `R11`).
 
 === Contexte technique
 
@@ -21,35 +21,35 @@ image::03_technical_context.png[Contexte technique, width=100%]
 
 [cols="2,2,2,4", options="header"]
 |===
-| Interface | Émetteur -> Récepteur | Protocole / Format | Rôle et contenu échangé
+| Interface | Émetteur vers Récepteur | Protocole / Format | Rôle et contenu échangé
 
-| **Données & Évaluation**
-| Vidéos `.mp4` / `mask.png` -> `models_training` -> `mlflow-server`
-| Python / HTTP (`mlflow-artifacts:/`)
-| Extraction d'images de test, benchmark `YOLOPredictor` (`yolov8n.pt` / `yolov8n-obb.pt`) et promotion `@champion` (`R15`).
+| Données et évaluation
+| Vidéos `.mp4` / `mask.png` vers `models_training` puis `mlflow`
+| Python et HTTP (`mlflow-artifacts:/`)
+| Extraction d'images de test et vignettes (`empty/`, `not_empty/`), entraînement `ParkingCNN`, benchmark `YOLOPredictor` ou `CNNPredictor` et promotion `@champion` (`R15`).
 
-| **Acquisition vidéo**
-| Fichier `.mp4` (`./data`) -> `vision-service`
+| Lecture vidéo
+| Fichiers `.mp4` (`./data`) vers `vision-service`
 | OpenCV (`cv2.VideoCapture`)
-| Lecture image par image de la vidéo enregistrée et export optionnel d'une vidéo `.mp4` annotée (vert/rouge).
+| Lecture image par image de la vidéo enregistrée et export optionnel d'un `.mp4` annoté en vert et rouge.
 
-| **Administration API**
-| Admin <-> `backend` (FastAPI)
-| HTTP/HTTPS REST + Cookie JWT (`Swagger /docs`)
-| Login `username` / `password` (`R14`), configuration `spots` (`R1`), source vidéo et seuils d'alerte (`R5`, `R11`).
+| Administration API
+| Admin vers et depuis `backend` (FastAPI)
+| HTTP/HTTPS REST + Cookie JWT (Swagger `/docs`)
+| Connexion `username` / `password` (`R14`), gestion des zones `spots` (`R1`), source vidéo et seuils d'alerte (`R5`, `R11`).
 
-| **Bus d'événements**
-| `vision-service` -> `mosquitto` -> `backend`
+| Bus d'événements
+| `vision-service` vers `mosquitto` puis `backend`
 | MQTT (JSON, QoS 1)
-| Publication des observations `{spot_id, state, confidence, video_time_sec, observed_at, session_id}` sans altération (`R4`).
+| Envoi des observations `{spot_id, state, confidence, video_time_sec, observed_at, session_id}` sans modifier les champs (`R4`).
 
-| **Stockage & Analytique**
-| `backend` <-> `PostgreSQL` <- `Grafana`
+| Stockage et tableaux de bord
+| `backend` avec PostgreSQL, lu par Grafana
 | SQL (TCP)
-| Persistance des configurations, comptes Admin, historique des observations (`R6`) et requêtes temps réel/périodiques Grafana (`R3`, `R7`).
+| Sauvegarde des parkings, places, règles d'alerte, comptes Admin et observations (`R6`), puis requêtes lecture seule Grafana (`R3`, `R7`).
 
-| **Notification e-mail**
-| `backend` (`AlertEngine`) -> API **Resend**
+| Notification e-mail
+| `backend` (`AlertEngine`) vers API Resend
 | REST HTTPS (JSON + clé API)
-| Envoi d'e-mails d'alerte de saturation avec hystérésis (`R5`, `R11`).
+| Envoi d'e-mails d'alerte quand la capacité est atteinte avec hystérésis (`R5`, `R11`).
 |===

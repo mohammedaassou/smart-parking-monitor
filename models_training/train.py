@@ -1,21 +1,34 @@
 """Train the lightweight ParkingCNN classifier on `empty/` and `not_empty/` spot crops."""
 import argparse
 import json
-import random
+import math
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import cv2
-import numpy as np
 import torch
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import train_test_split
 from torch import nn
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Subset
+from torchvision import transforms
+from torchvision.datasets import ImageFolder
 
-from vision_service.cnn_predictor import build_parking_cnn, preprocess_crop_rgb
+from models_training.evaluate import compute_classification_metrics
+from vision_service.cnn_predictor import build_parking_cnn
 
 CLASS_TO_IDX: dict[str, int] = {"empty": 0, "not_empty": 1}
-IMAGE_SUFFIXES: set[str] = {".jpg", ".jpeg", ".png", ".bmp"}
+
+
+class SpotFolder(ImageFolder):
+    """Restrict `ImageFolder` to `empty/` (`0`) and `not_empty/` (`1`), ignoring sibling `frames/`."""
+
+    def find_classes(self, directory: str | Path) -> tuple[list[str], dict[str, int]]:
+        missing = [name for name in CLASS_TO_IDX if not (Path(directory) / name).is_dir()]
+        if missing:
+            raise FileNotFoundError(f"Expected class folder(s) {missing} under {directory}")
+        return list(CLASS_TO_IDX), dict(CLASS_TO_IDX)
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,63 +42,6 @@ class TrainSummary:
     best_val_acc: float
 
 
-class SpotCropDataset(Dataset):
-    """Loads cropped parking spot images from disk and preprocesses them for ParkingCNN."""
-
-    def __init__(self, samples: list[tuple[Path, int]], img_size: int = 64) -> None:
-        self.samples = samples
-        self.img_size = img_size
-
-    def __len__(self) -> int:
-        return len(self.samples)
-
-    def __getitem__(self, idx: int) -> tuple[torch.Tensor, int]:
-        path, label = self.samples[idx]
-        img = cv2.imread(str(path))
-        if img is None:
-            raise FileNotFoundError(f"Could not read spot image: {path}")
-        tensor = torch.from_numpy(preprocess_crop_rgb(img, self.img_size))
-        return tensor, label
-
-
-def collect_labeled_crops(data_dir: Path, seed: int = 42, val_ratio: float = 0.2) -> tuple[list[tuple[Path, int]], list[tuple[Path, int]]]:
-    """Scan `empty/` and `not_empty/` folders and create a stratified train/val split."""
-    rng = random.Random(seed)
-    train_items: list[tuple[Path, int]] = []
-    val_items: list[tuple[Path, int]] = []
-
-    for folder_name, label in CLASS_TO_IDX.items():
-        folder = data_dir / folder_name
-        if not folder.is_dir():
-            raise FileNotFoundError(f"Expected class folder does not exist: {folder}")
-        paths = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES)
-        if not paths:
-            raise ValueError(f"No images found inside {folder}")
-        rng.shuffle(paths)
-        val_count = max(1, int(len(paths) * val_ratio)) if len(paths) > 1 else 0
-        val_items.extend((p, label) for p in paths[:val_count])
-        train_items.extend((p, label) for p in paths[val_count:])
-
-    rng.shuffle(train_items)
-    rng.shuffle(val_items)
-    return train_items, val_items
-
-
-def _binary_metrics(y_true: list[int], y_pred: list[int]) -> tuple[float, float]:
-    """Return `(accuracy, f1_occupied)` for binary `{0: empty, 1: not_empty}` labels."""
-    if not y_true:
-        return 0.0, 0.0
-    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)
-    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)
-    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)
-    tn = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 0)
-    acc = (tp + tn) / len(y_true)
-    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    f1 = (2 * prec * rec) / (prec + rec) if (prec + rec) > 0 else 0.0
-    return round(acc, 4), round(f1, 4)
-
-
 def train_cnn(
     data_dir: Path,
     out_path: Path,
@@ -94,25 +50,43 @@ def train_cnn(
     lr: float = 1e-3,
     img_size: int = 64,
     seed: int = 42,
+    val_ratio: float = 0.2,
 ) -> TrainSummary:
-    """Train ParkingCNN on `empty/` and `not_empty/` and save best weights for evaluate.py."""
+    """Train ParkingCNN via `torchvision.datasets.ImageFolder` and save best weights."""
     torch.manual_seed(seed)
-    np.random.seed(seed)
 
-    train_samples, val_samples = collect_labeled_crops(data_dir, seed=seed)
-    train_loader = DataLoader(SpotCropDataset(train_samples, img_size), batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(SpotCropDataset(val_samples, img_size), batch_size=batch_size, shuffle=False)
+    transform = transforms.Compose([transforms.Resize((img_size, img_size)), transforms.ToTensor()])
+    dataset = SpotFolder(root=str(data_dir), transform=transform)
 
-    if torch.cuda.is_available():
-        device = torch.device("cuda")
-    elif torch.backends.mps.is_available():
-        device = torch.device("mps")
+    if len(dataset) > 1:
+        counts = Counter(dataset.targets)
+        n_classes = len(counts)
+        n_val = math.ceil(len(dataset) * val_ratio)
+        can_stratify = min(counts.values()) >= 2 and n_val >= n_classes and (len(dataset) - n_val) >= n_classes
+        train_idx, val_idx = train_test_split(
+            range(len(dataset)),
+            test_size=val_ratio,
+            stratify=dataset.targets if can_stratify else None,
+            random_state=seed,
+        )
     else:
-        device = torch.device("cpu")
+        train_idx, val_idx = list(range(len(dataset))), []
+
+    train_ds = Subset(dataset, train_idx)
+    val_ds = Subset(dataset, val_idx)
+    train_size, val_size = len(train_ds), len(val_ds)
+
+    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+
+    device = torch.device(
+        "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+    )
     model = build_parking_cnn().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
     criterion = nn.CrossEntropyLoss()
 
+    occ_idx = dataset.class_to_idx["not_empty"]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     best_f1 = -1.0
     best_acc = 0.0
@@ -129,16 +103,18 @@ def train_cnn(
             total_loss += float(loss.item()) * len(y_batch)
 
         model.eval()
-        y_true: list[int] = []
-        y_pred: list[int] = []
+        y_true: list[str] = []
+        y_pred: list[str] = []
         with torch.no_grad():
             for x_batch, y_batch in val_loader:
                 preds = model(x_batch.to(device)).argmax(dim=1).cpu().tolist()
-                y_pred.extend(preds)
-                y_true.extend(y_batch.tolist())
+                y_pred.extend("occupied" if p == occ_idx else "vacant" for p in preds)
+                y_true.extend("occupied" if t == occ_idx else "vacant" for t in y_batch.tolist())
 
-        val_acc, val_f1 = _binary_metrics(y_true, y_pred)
-        train_loss = total_loss / max(1, len(train_samples))
+        metrics = compute_classification_metrics(y_true, y_pred)
+        val_acc = round(float(accuracy_score(y_true, y_pred)), 4) if y_true else 0.0
+        val_f1 = metrics.f1_occupied
+        train_loss = total_loss / max(1, train_size)
         print(f"[Epoch {epoch}/{epochs}] train_loss={train_loss:.4f} val_acc={val_acc:.4f} val_f1={val_f1:.4f}")
 
         if val_f1 >= best_f1:
@@ -149,7 +125,7 @@ def train_cnn(
                 {
                     "arch": "parking_cnn",
                     "img_size": img_size,
-                    "class_to_idx": CLASS_TO_IDX,
+                    "class_to_idx": dataset.class_to_idx,
                     "state_dict": cpu_state,
                 },
                 out_path,
@@ -159,8 +135,8 @@ def train_cnn(
         weights_path=str(out_path),
         epochs=epochs,
         img_size=img_size,
-        train_samples=len(train_samples),
-        val_samples=len(val_samples),
+        train_samples=train_size,
+        val_samples=val_size,
         best_val_f1=max(0.0, best_f1),
         best_val_acc=best_acc,
     )

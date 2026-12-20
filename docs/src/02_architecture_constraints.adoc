@@ -1,7 +1,7 @@
 [[section-architecture-constraints]]
-== Contraintes d'Architecture
+== Contraintes d'architecture
 
-Cette section recense les contraintes techniques, organisationnelles et les conventions qui encadrent la conception du système.
+Cette section liste les règles techniques, les choix de méthode et les conventions suivis dans tout le projet.
 
 === Contraintes techniques
 
@@ -10,28 +10,28 @@ Cette section recense les contraintes techniques, organisationnelles et les conv
 | ID | Contrainte | Contexte et justification
 
 | TC1
-| **Caméra à angle fixe (1 masque par vue)**
-| Les zones de places (`spots`) sont définies en pixels sur une vue caméra fixe (`mask.png` / `spots.json`). Plusieurs vidéos d'un même parking (matin, pluie, nuit) partagent le même masque ; seul un changement d'angle caméra nécessite un nouveau masque (`R1`).
+| Caméra à angle fixe (1 masque par vue)
+| Les zones des places (`spots`) utilisent des coordonnées en pixels sur une caméra fixe (`mask.png` ou `spots.json`). Plusieurs vidéos prises sous le même angle (matin, nuit, pluie) réutilisent le même masque. On crée un nouveau masque seulement si l'angle de la caméra change (`R1`).
 
 | TC2
-| **Exécution locale sur vidéos enregistrées `.mp4`**
-| Le projet s'exécute sans matériel caméra IP ni simulateur 3D lourd (CARLA) en lisant des fichiers `.mp4` placés dans `data/videos/`.
+| Exécution locale sur vidéos `.mp4`
+| Le projet fonctionne sans caméra IP réelle ni simulateur 3D lourd (comme CARLA) en lisant des fichiers `.mp4` dans `data/videos/`.
 
-| `TC3`
-| **Écosystème Python unifié (`uv`)**
-| L'évaluation hors-ligne (`models_training`), le service de vision (`vision_service` : OpenCV, Ultralytics YOLO, Shapely), l'application desktop (`desktop_front_app` : CustomTkinter) et le backend (`FastAPI`, SQLAlchemy) partagent un unique `pyproject.toml` + `uv.lock` (`R18`).
+| TC3
+| Écosystème Python unifié (`uv`)
+| L'évaluation hors-ligne (`models_training`), la vision (`vision_service` : OpenCV, Ultralytics YOLO, PyTorch, Shapely), l'application desktop (`desktop_front_app` : CustomTkinter) et le backend (`FastAPI`, SQLAlchemy) partagent un seul `pyproject.toml` et `uv.lock` (`R18`).
 
-| `TC4`
-| **Jeu d'évaluation indépendant par vidéo**
-| Les manifestes d'évaluation générés par `models_training/build_dataset.py` (`R15`) sont vérifiés visuellement (`review_*.jpg`) et issus de séquences vidéo distinctes des réglages initiaux afin d'éviter toute surévaluation.
+| TC4
+| Jeu de test vérifié et indépendant
+| Les manifestes générés par `models_training/build_dataset.py` (`R15`) sont contrôlés visuellement (`review_*.jpg`) et proviennent de séquences séparées des réglages initiaux pour éviter d'évaluer le modèle sur ses propres brouillons.
 
 | TC5
-| **Maîtrise du stockage local (hors Git)**
-| Les vidéos `.mp4`, images découpées (`data_/`), poids `.pt` et artefacts MLflow sont exclus de Git (`.gitignore`) et conservés localement (échantillonnage `.jpg` espacé de quelques secondes et volume Docker `mlflow_data`).
+| Contrôle du stockage local (hors Git)
+| Les vidéos `.mp4`, vignettes (`empty/`, `not_empty/`), poids `.pt` et artefacts MLflow sont ignorés par Git (`.gitignore`) et restent sur la machine locale (images `.jpg` espacées et volume Docker `mlflow_data`).
 
 | TC6
-| **Sécurité des routes d'administration (`R14`)**
-| Toute route modifiant les places, la source vidéo ou les seuils exige une authentification `username` / `password` validée côté serveur.
+| Sécurité des routes d'administration (`R14`)
+| Toute route qui modifie les places, la vidéo active ou les seuils demande une session admin (`username` et `password`) vérifiée côté serveur.
 |===
 
 === Contraintes organisationnelles
@@ -41,16 +41,16 @@ Cette section recense les contraintes techniques, organisationnelles et les conv
 | ID | Contrainte | Contexte et justification
 
 | OC1
-| **Simplicité et maintenabilité**
-| Pas d'interface web HTML/JS sur mesure ni de streaming temps réel complexe (WebSocket / MJPEG / SSE) : **Grafana** et **Swagger `/docs`** couvrent l'ensemble des besoins visuels et d'administration.
+| Simplicité et maintenance facile
+| Il n'y a pas d'interface web HTML/JS maison ni de flux temps réel complexe (WebSocket, MJPEG ou SSE). Grafana et Swagger `/docs` couvrent la visualisation et la configuration.
 
 | OC2
-| **Justification des choix technologiques**
-| Chaque brique retenue (PyTorch/YOLO, MLflow, FastAPI, MQTT, PostgreSQL, Grafana, Resend) remplit un rôle précis et documenté.
+| Rôle clair pour chaque outil
+| Chaque brique (PyTorch/YOLO, scikit-learn, Shapely, MLflow, FastAPI, MQTT, PostgreSQL, Grafana, Resend) répond à un besoin précis.
 
 | OC3
-| **Traçabilité Docs ↔ Code**
-| Toute modification de structure, de contrat ou de décision d'architecture (ADR) doit être synchronisée dans `docs/src/` et recompilée via `./docs/build.sh` avec passage complet de `uv run pytest`.
+| Synchronisation documentation et code
+| Après un changement de structure, de module ou de décision (ADR), l'équipe met à jour `docs/src/` et les schémas `docs/images/`, compile via `./docs/build.sh` et vérifie `uv run pytest`.
 |===
 
 === Conventions
@@ -60,14 +60,14 @@ Cette section recense les contraintes techniques, organisationnelles et les conv
 | ID | Convention | Détail
 
 | C1
-| **Documentation d'architecture structurée**
-| Documentation technique en français rédigée en **AsciiDoc (`.adoc`)**, schémas **Draw.io** et compilée en HTML et PDF.
+| Documentation structurée
+| Documentation en français simple rédigée en AsciiDoc (`.adoc`), accompagnée de schémas Draw.io et compilée en HTML et PDF.
 
 | C2
-| **Notation unifiée des exigences**
-| Notation unique **`R1` à `R18`** tracée à travers toute la documentation et les tests automatisés.
+| Notation unique des exigences
+| Les identifiants `R1` à `R18` servent de repères communs entre les documents et les tests `pytest`.
 
-| `C3`
-| **Contrat modèle & états normalisés**
-| Tout prédicteur conforme à `SpotPredictor` (`YOLOPredictor`) retourne `{spot_id, state, confidence}` avec `state` dans `{occupied, vacant}` (`unknown` réservé si aucun état valide n'est reçu).
+| C3
+| Contrat modèle et états normalisés
+| Tout prédicteur conforme à `SpotPredictor` (`YOLOPredictor` ou `CNNPredictor`) renvoie `{spot_id, state, confidence}` avec `state` égal à `occupied` ou `vacant` (`unknown` sert uniquement quand aucun état valide n'est disponible).
 |===

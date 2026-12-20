@@ -1,54 +1,56 @@
 [[section-solution-strategy]]
-== Stratégie de Solution
+== Stratégie de solution
 
-Pour rester simple, maintenable et rigoureux sur le plan Deep Learning, le système repose sur **quatre piliers** clairs :
+L'architecture reste simple à lire et à maintenir grâce à quatre choix techniques principaux.
 
-=== 1. Un prédicteur unique et simple : `YOLOPredictor` (`YOLOv8 + IoU`)
+=== 1. Contrat unifié `SpotPredictor` (`YOLOPredictor` et `CNNPredictor`)
 
-Le système repose sur un contrat prédictif léger et direct :
+Tous les modèles respectent une seule signature de prédiction :
 
 [source,python]
 ----
 predict(frame, spots) -> [{spot_id, state ("occupied" | "vacant"), confidence}]
 ----
 
-* **`YOLOPredictor` (`YOLOv8 + IoU`, défaut production `ADR-01`) :** détecte tous les véhicules sur l'image complète (`yolov8n-obb.pt` en vue aérienne ou `yolov8n.pt` en vue CCTV inclinée) puis calcule le chevauchement **IoU** (<<section-resources,Ressources>>) avec les polygones de places (`R2`). Ne nécessite aucun réentraînement quand les places changent.
+* `YOLOPredictor` (défaut production, `ADR-01`) : détecte les véhicules sur l'image complète (`yolov8n-obb.pt` en vue aérienne ou `yolov8n.pt` en vue inclinée) et utilise un index spatial `shapely.STRtree` pour calculer le chevauchement IoU (<<section-resources,Ressources>>) avec chaque zone (`R2`). Quand les places changent, aucun réentraînement n'est nécessaire.
+* `CNNPredictor` (`ParkingCNN`, option légère sur vignettes) : découpe chaque place avec `crop_spot_bgr` et classe la vignette (`empty` ou `not_empty`) en un seul lot PyTorch. Ce mode est utile pour des angles verticaux serrés ou pour comparer deux approches sous `SpotPredictor`.
 
-=== 2. Boucle MLOps complète via MLflow (`R15`)
+=== 2. Boucle MLOps complète avec MLflow (`R15`)
 
-* Le module hors-ligne `models_training/` génère les trames, vignettes (`empty/` / `not_empty/`) et manifestes d'évaluation depuis une vidéo + un masque ou `spots.json` (`build_dataset.py`), évalue les modèles YOLO sur le **même jeu de test** (`evaluate.py`) et enregistre toutes les expériences dans **MLflow** (`Precision`, `Recall`, `F1-score`, `confusion_matrix.png`).
-* Seul un modèle franchissant la porte qualité **`F1 ≥ 0,90`** est promu **`@champion`** dans le **MLflow Model Registry** (stocké localement via `--serve-artifacts` dans le volume Docker `mlflow_data`).
-* Au démarrage, `vision-service` télécharge automatiquement le modèle **`@champion`** depuis MLflow.
+* Le package hors-ligne `models_training/` crée les images, les vignettes (`empty/` et `not_empty/`) et le fichier `manifest.json` (`build_dataset.py`), entraîne `ParkingCNN` (`train.py` avec `train_test_split` et `accuracy_score` de `scikit-learn`) et évalue `YOLOPredictor` ou `CNNPredictor` sur le même `manifest.json` (`evaluate.py`).
+* Le meilleur modèle atteignant `F1 >= 0,90` reçoit l'alias `@champion` dans le registre `parking-models` de MLflow (avec `--serve-artifacts` dans le volume Docker `mlflow_data`).
+* Au démarrage, `vision_service/registry.py` télécharge `@champion` et charge automatiquement `YOLOPredictor` ou `CNNPredictor` selon le tag MLflow du run.
 
-=== 3. Découplage MQTT et Backend en couches claires (`api/`, `services/`, `db/`)
+=== 3. Découplage MQTT et Backend en 3 couches (`api/`, `services/`, `db/`)
 
-* **`vision-service`** lit la vidéo `.mp4`, produit les observations via `@champion`, génère optionnellement une vidéo `.mp4` annotée (vert/rouge) et publie sur **MQTT** (`mosquitto`, `R4`).
-* **`backend`** est organisé en trois couches lisibles sans code HTML/JS :
-  * `api/` : endpoints REST (`auth`, `config`, `history`) documentés automatiquement par Swagger (`/docs`) et protégés par authentification (`R14`).
-  * `services/` : worker MQTT, hachage/JWT (`security`) et moteur d'alertes (**Resend** + hystérésis `R5`, `R11`).
-  * `db/` : modèles SQLAlchemy et requêtes **PostgreSQL** (`R1`, `R6`).
+* `vision-service` lit la vidéo `.mp4`, prédit l'état de chaque place avec `@champion`, exporte si besoin un `.mp4` annoté et publie les observations sur MQTT (`mosquitto`, `R4`).
+* `backend` sépare clairement les rôles sans code HTML/JS :
+  * `api/` : routes REST (`auth`, `config`, `live`) documentées dans Swagger `/docs` et protégées par JWT (`R14`).
+  * `services/` : worker MQTT (`mqtt_worker.py`), sécurité `bcrypt`/JWT (`security.py`) et moteur d'alertes Resend avec hystérésis (`alerts.py`, `R5`, `R11`).
+  * `db/` : modèles SQLAlchemy et requêtes PostgreSQL (`repository.py`, `R1`, `R6`).
 
 === 4. Grafana comme unique tableau de bord (`R3`, `R7`)
 
-* Au lieu de développer une application web front-end complexe (WebSockets / SSE / MJPEG / cache RAM `live_state`), **Grafana** lit directement **PostgreSQL** avec rafraîchissement automatique (`5 s`) pour afficher :
-  * Le taux d'occupation instantané (jauge `%`), le décompte libre/occupé et l'état détaillé par place (`P-01`, `P-02`, ...).
-  * Les courbes historiques filtrables par date (`R7`) et le journal des alertes e-mail envoyées (`alert_events`).
+Au lieu d'écrire une interface web complète (WebSockets, SSE ou MJPEG), Grafana lit directement PostgreSQL toutes les `5 s` et affiche :
 
-=== Alignement Stratégie ↔ Exigences
+* Le taux d'occupation actuel, le nombre de places libres et occupées, et l'état par place (`P-01`, `P-02`, ...).
+* Les courbes d'historique filtrées par date (`R7`) et le journal des alertes e-mail (`alert_events`).
+
+=== Alignement entre stratégie et exigences
 
 [cols="2,4", options="header"]
 |===
-| Objectif | Moyen architectural principal
+| Objectif | Choix technique principal
 
-| **Précision & Évaluation (`R15`)**
-| `YOLOPredictor` (`YOLOv8 + IoU`) évalué sous manifeste fixe et suivi **MLflow** (`F1 ≥ 0,90`, `@champion`).
+| Précision et comparaison DL (`R15`)
+| `YOLOPredictor` (YOLO + `STRtree` IoU) et `CNNPredictor` (`ParkingCNN`) évalués sur le même `manifest.json` avec suivi MLflow (`@champion`).
 
-| **Simplicité d'interface (`R1`, `R3`, `R7`)**
-| App desktop `desktop_front_app/` (`Draw Spots` + auth) & `spot_helpers.py`, **Swagger `/docs`** pour l'admin, **Grafana** comme dashboard unique et `.mp4` annoté pour la démo.
+| Interface simple (`R1`, `R3`, `R7`)
+| Client desktop `desktop_front_app/` (`Draw Spots` et vue live `1x`), Swagger `/docs` pour l'admin, Grafana comme tableau de bord unique et `.mp4` annoté.
 
-| **Alertes fiables (`R5`, `R11`)**
-| `AlertEngine` avec `threshold_pct`, `hold_seconds`, `reactivation_pct` et envoi e-mail via **Resend**.
+| Alertes fiables (`R5`, `R11`)
+| `AlertEngine` avec `threshold_pct`, `hold_seconds`, `reactivation_pct` et envoi via Resend.
 
-| **Reproductibilité (`R18`)**
-| Dépendances gérées uniquement par `pyproject.toml` / `uv.lock` et stack orchestrée via `docker-compose.yml`.
+| Reproductibilité (`R18`)
+| Dépendances gérées uniquement avec `pyproject.toml` et `uv.lock`, et services lancés par `docker-compose.yml`.
 |===

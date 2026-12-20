@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 
 from vision_service.predictors import SpotZone, VehicleDetection
+from vision_service.spot_helpers import summarize_occupancy
 
 # BGR colors for OpenCV drawing
 STATE_COLORS: dict[str, tuple[int, int, int]] = {
@@ -36,19 +37,8 @@ class FrameAnnotator:
                     x1, y1, x2, y2 = (int(v) for v in veh.bbox)
                     cv2.rectangle(canvas, (x1, y1), (x2, y2), (245, 158, 11), 1)
 
-        occupied_count = 0
-        vacant_count = 0
-        unknown_count = 0
-
         for spot in spots:
             state = states.get(spot.spot_id, "unknown")
-            if state == "occupied":
-                occupied_count += 1
-            elif state == "vacant":
-                vacant_count += 1
-            else:
-                unknown_count += 1
-
             color = STATE_COLORS.get(state, STATE_COLORS["unknown"])
             pts = np.array(spot.polygon, dtype=np.int32).reshape((-1, 1, 2))
             cv2.polylines(canvas, [pts], isClosed=True, color=color, thickness=2)
@@ -66,11 +56,10 @@ class FrameAnnotator:
                 cv2.LINE_AA,
             )
 
-        total = len(spots)
-        if unknown_count > 0 or total == 0:
+        total, occupied_count, vacant_count, unknown_count, rate = summarize_occupancy(spots, states)
+        if rate is None:
             banner = f"Occupied: {occupied_count} | Free: {vacant_count} | Unknown: {unknown_count} | Rate: N/A"
         else:
-            rate = round(100.0 * occupied_count / total, 1)
             banner = f"Occupied: {occupied_count}/{total} | Free: {vacant_count} | Rate: {rate}%"
 
         cv2.rectangle(canvas, (12, 12), (min(canvas.shape[1] - 12, 680), 50), (15, 23, 42), -1)

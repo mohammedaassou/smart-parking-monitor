@@ -1,13 +1,13 @@
 <mxfile host="Electron">
-  <diagram name="sd Scénario nominal — Vidéo, MQTT, PostgreSQL, Alerte &amp; Grafana" id="seq">
+  <diagram name="sd Scénario nominal : Vidéo, MQTT, PostgreSQL, Alerte &amp; Grafana" id="seq">
     <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="864" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="frame" value="sd Scénario nominal — Vidéo .mp4, @champion MLflow, Alerte Resend &amp; Grafana" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;recursiveResize=0;container=1;collapsible=0;width=500;height=26;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="1" vertex="1">
+        <mxCell id="frame" value="sd Scénario nominal : Vidéo .mp4, @champion MLflow, Alerte Resend &amp; Grafana" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;recursiveResize=0;container=1;collapsible=0;width=500;height=26;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontFamily=Helvetica;sketch=1;curveFitting=1;jiggle=2;" parent="1" vertex="1">
           <mxGeometry as="geometry" x="10" y="10" width="1260" height="844" />
         </mxCell>
-        <mxCell id="p_adm" value="Admin&#10;(draw_spots / /docs)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+        <mxCell id="p_adm" value="Admin&#10;(start:app / /docs)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="43" y="42" width="24" height="42" />
         </mxCell>
         <mxCell id="ll_adm" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
@@ -25,7 +25,7 @@
             <mxPoint x="221" y="822" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p_vis" value=":VisionService&#10;(SpotPredictor)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
+        <mxCell id="p_vis" value=":VisionService / start:app&#10;(YOLO ou CNN)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#0F172A;strokeWidth=1.4;fontStyle=3;fontSize=10.5;fontFamily=Helvetica;sketch=1;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="330" y="48" width="120" height="46" />
         </mxCell>
         <mxCell id="ll_vis" value="" style="endArrow=none;dashed=1;dashPattern=6 5;strokeColor=#334155;strokeWidth=1.1;html=1;" parent="frame" edge="1">
@@ -79,7 +79,7 @@
             <mxPoint x="1180" y="822" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="note_0" value="Phase 1 — Authentification Admin, Masque caméra &amp; Modèle @champion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1;fontSize=9.5;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" parent="frame" vertex="1">
+        <mxCell id="note_0" value="Phase 1 : Connexion Admin, Masque caméra &amp; Modèle @champion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1;fontSize=9.5;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="35" y="132" width="1190" height="24" />
         </mxCell>
         <mxCell id="m_1" value="1. POST /auth/login (username + password)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
@@ -94,7 +94,7 @@
             <mxPoint x="55" y="226" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m_3" value="3. PUT /api/spots (mask.png / draw_spots) &amp; /api/settings (seuil 90%)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
+        <mxCell id="m_3" value="3. PUT /api/spots (Draw Spots / mask.png) &amp; /api/settings (seuil 90%)" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;" parent="frame" edge="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="55" y="268" as="sourcePoint" />
             <mxPoint x="713" y="268" as="targetPoint" />
@@ -112,7 +112,7 @@
             <mxPoint x="390" y="352" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="note_6" value="Phase 2 — Inférence SpotPredictor, MQTT, Stockage, Alerte &amp; Grafana" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1;fontSize=9.5;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" parent="frame" vertex="1">
+        <mxCell id="note_6" value="Phase 2 : Prédiction SpotPredictor, MQTT, Stockage, Alerte &amp; Grafana" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1;fontSize=9.5;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" parent="frame" vertex="1">
           <mxGeometry as="geometry" x="35" y="384" width="1190" height="24" />
         </mxCell>
         <mxCell id="m_7" value="6. SpotPredictor.predict(frame, spots) + .mp4 annoté" style="html=1;strokeColor=#0F172A;strokeWidth=1.2;endArrow=block;endFill=1;endSize=7;fontSize=9.5;fontStyle=2;fontColor=#0F172A;fontFamily=Helvetica;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;edgeStyle=orthogonalEdgeStyle;" parent="frame" edge="1">

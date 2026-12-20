@@ -1,5 +1,4 @@
 """Vision service loop: Capture MP4 -> @champion SpotPredictor -> MQTT + optional MP4 export."""
-import json
 import logging
 import time
 import uuid
@@ -14,6 +13,7 @@ from vision_service.config import get_vision_settings
 from vision_service.predictors import SpotZone
 from vision_service.publisher import MQTTPublisher
 from vision_service.registry import load_predictor
+from vision_service.spot_helpers import load_spot_zones
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -22,20 +22,7 @@ logger = logging.getLogger(__name__)
 # Use backend spot zones when available, otherwise try the local spots.json.
 def fetch_spots(http_client: httpx.Client, backend_url: str, fallback_dir: Path | None = None) -> list[SpotZone]:
     """Fetch active spot zones from backend API, falling back to local spots.json if needed."""
-    resp = http_client.get(f"{backend_url.rstrip('/')}/api/spots", timeout=5.0)
-    resp.raise_for_status()
-    items = resp.json()
-    if items:
-        return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
-
-
-    if fallback_dir is not None:
-        local_spots = fallback_dir / "spots.json"
-        if local_spots.is_file():
-            raw = json.loads(local_spots.read_text(encoding="utf-8"))
-            items = raw["spots"] if isinstance(raw, dict) and "spots" in raw else raw
-            return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
-    return []
+    return load_spot_zones(backend_url=backend_url, fallback_dir=fallback_dir, http_client=http_client)
 
 
 # Tie together capture, prediction, MQTT publishing, and optional video export.

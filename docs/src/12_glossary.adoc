@@ -5,47 +5,51 @@
 |===
 | Terme | Synonyme / Sigle | Définition dans le projet
 
-| **Spot**
-| Place (`spot_id`)
-| Zone polygonale définie sur l'image d'une caméra représentant une place de parking unique (`R1`).
+| Place (`Spot`)
+| `spot_id`
+| Zone délimitée par un polygone sur l'image de la caméra pour identifier une place de parking unique (`R1`).
 
-| **Masque caméra**
+| Masque caméra
 | `mask.png` / `spots.json`
-| Carte binaire (zones blanches sur fond noir) ou JSON listant les polygones d'une vue caméra (`1 masque par caméra`, partagé entre toutes ses vidéos).
+| Image binaire (rectangles blancs sur fond noir) ou fichier JSON listant les polygones d'une vue caméra (1 masque partagé entre toutes les vidéos du même angle).
 
-| **`SpotPredictor`**
-| Interface prédictive
-| Contrat Python partagé (`predict(frame, spots)`) implémenté par `YOLOPredictor` pour évaluer et déployer de façon uniforme le modèle `@champion`.
+| `SpotPredictor`
+| Contrat prédictif
+| Interface Python commune (`predict(frame, spots)`) suivie par `YOLOPredictor` et `CNNPredictor` pour charger et tester tout modèle `@champion`.
 
-| **YOLO**
-| _You Only Look Once_
-| Réseau de détection d'objets temps réel localisant les véhicules (`car`, `truck`, `bus`, `motorcycle`, OBB aerial), couplé à l'IoU (`YOLOPredictor`).
+| YOLO
+| You Only Look Once
+| Modèle de détection d'objets qui repère les véhicules (`car`, `truck`, `bus`, `motorcycle`, classes OBB), reliés ensuite aux places par IoU (`YOLOPredictor`).
 
-| **IoU**
-| _Intersection over Union_
-| Ratio aire d'intersection / aire d'union mesurant le chevauchement entre une boîte véhicule YOLO et le polygone d'une place.
+| `ParkingCNN`
+| `CNNPredictor`
+| Petit réseau de neurones convolutif PyTorch qui classe directement la vignette découpée de chaque place comme `empty` ou `not_empty`.
 
-| **F1-score**
-| —
-| Moyenne harmonique de `Precision` et `Recall`, cible `≥ 0,90` sur la classe `occupied` (`R15`).
+| IoU
+| Intersection over Union
+| Ratio entre l'aire commune et l'aire totale qui mesure le chevauchement entre un véhicule détecté et une zone de place (accéléré via `shapely.STRtree`).
 
-| **Hystérésis**
-| Seuil de réactivation
-| Mécanisme séparant le seuil de déclenchement (ex. `90 %`) du seuil de réarmement (ex. `< 80 %`) pour éviter les e-mails répétés (`R11`).
+| F1-score
+| Indice F1
+| Moyenne harmonique de `Precision` et `Recall`, avec une cible `>= 0,90` sur la classe `occupied` (`R15`).
 
-| **MQTT**
-| _MQ Telemetry Transport_
-| Bus de messagerie léger _publish/subscribe_ (`mosquitto`) reliant `vision-service` et `backend/services/mqtt_worker.py`.
+| Hystérésis
+| Seuil de retour
+| Règle qui sépare le seuil d'alerte (ex. `90 %`) du seuil de réarmement (ex. `< 80 %`) pour éviter les e-mails répétés (`R11`).
 
-| **MLflow**
+| MQTT
+| MQ Telemetry Transport
+| Protocole de messagerie léger publish/subscribe (`mosquitto`) entre `vision_service` et `backend/services/mqtt_worker.py`.
+
+| MLflow
 | Tracking & Registry
-| Serveur MLOps centralisant courbes d'entraînement, matrices de confusion et modèles versionnés (`@champion`, `--serve-artifacts`).
+| Outil MLOps qui archive les métriques, matrices de confusion et modèles versionnés (`@champion`, `--serve-artifacts`).
 
-| **Grafana**
+| Grafana
 | Tableau de bord unique
-| Outil de visualisation lisant PostgreSQL pour afficher l'état direct des places, les compteurs, l'historique (`R7`) et le journal des alertes.
+| Interface qui lit PostgreSQL pour montrer l'état des places, les compteurs, l'historique (`R7`) et le journal des alertes.
 
-| **Resend**
-| —
-| API HTTPS utilisée pour envoyer les e-mails d'alerte de saturation au gestionnaire (`R5`, `R11`).
+| Resend
+| Service e-mail
+| API HTTPS utilisée pour envoyer les alertes de saturation au gestionnaire (`R5`, `R11`).
 |===

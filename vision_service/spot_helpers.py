@@ -2,6 +2,8 @@
 import argparse
 import json
 import logging
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import cv2
@@ -9,6 +11,7 @@ import httpx
 import numpy as np
 
 from vision_service.config import get_vision_settings
+from vision_service.predictors import SpotZone
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -71,31 +74,58 @@ def save_spots_locally(
     return spots_path, mask_path
 
 
+def summarize_occupancy(
+    spots: Sequence[SpotZone],
+    states: Mapping[str, str],
+) -> tuple[int, int, int, int, float | None]:
+    """Return `(total, occupied, vacant, unknown, occupancy_pct)` without counting unknown as vacant (R9)."""
+    counts = Counter(states.get(s.spot_id, "unknown") for s in spots)
+    occupied = counts["occupied"]
+    vacant = counts["vacant"]
+    total = len(spots)
+    unknown = total - occupied - vacant
+    rate = round(100.0 * occupied / total, 1) if total > 0 and unknown == 0 else None
+    return total, occupied, vacant, unknown, rate
+
+
+def read_spots_json(spots_path: Path) -> tuple[list[dict], int | None, int | None]:
+    """Load `{spot_id, polygon}` entries and optional frame dimensions from a spots JSON file."""
+    raw = json.loads(spots_path.read_text(encoding="utf-8"))
+    items = raw["spots"] if isinstance(raw, dict) and "spots" in raw else raw
+    spots = [{"spot_id": s["spot_id"], "polygon": s["polygon"]} for s in items]
+    width = raw.get("frame_width") if isinstance(raw, dict) else None
+    height = raw.get("frame_height") if isinstance(raw, dict) else None
+    return spots, width, height
+
+
 def push_spots_to_backend(
     spots: list[dict],
     backend_url: str,
-    username: str,
-    password: str,
+    username: str = "",
+    password: str = "",
     http_client: httpx.Client | None = None,
+    token: str | None = None,
 ) -> bool:
-    """Authenticate with FastAPI and sync spots into PostgreSQL via PUT /api/spots."""
+    """Authenticate with FastAPI (or reuse `token`) and sync spots into PostgreSQL via PUT /api/spots."""
     base = backend_url.rstrip("/")
     own_client = http_client is None
     client = http_client or httpx.Client(timeout=5.0)
     try:
-        login_resp = client.post(
-            f"{base}/auth/login",
-            json={"username": username, "password": password},
-        )
-        if login_resp.status_code != 200:
-            logger.warning("Backend auth failed (%s): %s", login_resp.status_code, login_resp.text)
-            return False
+        auth_token = token
+        if not auth_token:
+            login_resp = client.post(
+                f"{base}/auth/login",
+                json={"username": username, "password": password},
+            )
+            if login_resp.status_code != 200:
+                logger.warning("Backend auth failed (%s): %s", login_resp.status_code, login_resp.text)
+                return False
+            auth_token = login_resp.json()["access_token"]
 
-        token = login_resp.json()["access_token"]
         put_resp = client.put(
             f"{base}/api/spots",
             json={"spots": spots},
-            headers={"Authorization": f"Bearer {token}"},
+            headers={"Authorization": f"Bearer {auth_token}"},
         )
         if put_resp.status_code != 200:
             logger.warning("PUT /api/spots failed (%s): %s", put_resp.status_code, put_resp.text)
@@ -109,6 +139,35 @@ def push_spots_to_backend(
             client.close()
 
 
+def load_spot_zones(
+    backend_url: str,
+    fallback_dir: Path | None = None,
+    http_client: httpx.Client | None = None,
+) -> list[SpotZone]:
+    """Fetch active spot zones from backend API, falling back to local spots.json if needed."""
+    base = backend_url.rstrip("/")
+    own_client = http_client is None
+    client = http_client or httpx.Client(timeout=5.0)
+    try:
+        resp = client.get(f"{base}/api/spots", timeout=5.0)
+        resp.raise_for_status()
+        items = resp.json()
+        if isinstance(items, list) and items:
+            return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        logger.warning("Failed to load spots from %s/api/spots (%s); trying local fallback", base, exc)
+    finally:
+        if own_client:
+            client.close()
+
+    if fallback_dir is not None:
+        local_spots = fallback_dir / "spots.json"
+        if local_spots.is_file():
+            items, _, _ = read_spots_json(local_spots)
+            return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
+    return []
+
+
 def persist_spots(
     spots: list[dict],
     out_dir: Path,
@@ -118,12 +177,13 @@ def persist_spots(
     username: str = "admin",
     password: str = "change_me_admin_pass",
     auto_push: bool = True,
+    token: str | None = None,
 ) -> tuple[Path, Path, bool]:
     """Auto-save `spots.json` + `mask.png` locally and optionally sync to PostgreSQL."""
     spots_path, mask_path = save_spots_locally(spots, out_dir, frame_width, frame_height)
     synced = False
     if auto_push and backend_url:
-        synced = push_spots_to_backend(spots, backend_url, username, password)
+        synced = push_spots_to_backend(spots, backend_url, username, password, token=token)
     return spots_path, mask_path, synced
 
 
