@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from typing import Annotated
 
 import bcrypt
 import jwt
@@ -51,7 +52,7 @@ def _extract_token(request: Request) -> str | None:
     return request.cookies.get(COOKIE_NAME)
 
 
-def require_admin(request: Request, db: Session = Depends(get_db)) -> AdminUser:
+def require_admin(request: Request, db: Annotated[Session, Depends(get_db)]) -> AdminUser:
     """Reject unauthenticated or non-admin requests (R14)."""
     token = _extract_token(request)
     if not token:

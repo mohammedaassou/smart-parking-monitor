@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["status"])
 
 
 @router.get("/status")
-def get_live_status(db: Session = Depends(get_db)) -> dict:
+def get_live_status(db: Annotated[Session, Depends(get_db)]) -> dict:
     """Return current occupancy counts, percentage, per-spot states, and alerts from DB (R3, R9)."""
     data = ParkingRepository(db).get_live_status()
     data["grafana_url"] = get_settings().grafana_url
@@ -22,9 +23,9 @@ def get_live_status(db: Session = Depends(get_db)) -> dict:
 
 @router.get("/history")
 def get_history(
+    db: Annotated[Session, Depends(get_db)],
     start: str = Query(..., description="ISO-8601 start datetime"),
     end: str = Query(..., description="ISO-8601 end datetime"),
-    db: Session = Depends(get_db),
 ) -> dict:
     """Query occupancy observations over a validated period (R7)."""
     try:

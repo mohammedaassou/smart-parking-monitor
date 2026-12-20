@@ -99,8 +99,8 @@ class AlertEngine:
             email_status = self.notifier.send_threshold_alert(
                 rule.recipient_email, pct, rule.threshold_pct
             )
-        except Exception as exc:
-            logger.exception("Failed sending Resend email: %s", exc)
+        except Exception:
+            logger.exception("Failed sending Resend email")
 
         db.add(
             AlertEvent(

@@ -48,12 +48,12 @@ def login_admin(
         detail = ""
         try:
             detail = str(resp.json().get("detail", ""))
-        except Exception:
+        except (ValueError, KeyError, AttributeError):
             detail = resp.text
         raise AuthError(detail or f"Login failed ({resp.status_code})")
     except AuthError:
         raise
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         raise AuthError(f"Backend unreachable at {base}: {exc}") from exc
     finally:
         if own_client:

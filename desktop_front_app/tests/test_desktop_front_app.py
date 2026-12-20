@@ -104,7 +104,8 @@ def test_spots_io_and_playback_services(tmp_path: Path):
 
 def test_inference_service_and_ctk_components():
     class _FakePredictor:
-        last_detections = []
+        def __init__(self) -> None:
+            self.last_detections: list = []
 
         def predict(self, frame, spots):
             return [
@@ -371,7 +372,8 @@ def test_login_section_submit_updates_ui_on_main_thread(tmp_path: Path, monkeypa
 
 def test_inference_service_mqtt_snapshot_throttle():
     class _FakePredictor:
-        last_detections = []
+        def __init__(self) -> None:
+            self.last_detections: list = []
 
         def predict(self, frame, spots):
             return [

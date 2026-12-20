@@ -23,7 +23,7 @@ def compute_canvas_geometry(
     if frame_width <= 0 or frame_height <= 0:
         raise ValueError("Frame dimensions must be positive")
     scale = min(max_width / float(frame_width), max_height / float(frame_height))
-    return max(1, int(round(frame_width * scale))), max(1, int(round(frame_height * scale))), scale
+    return max(1, round(frame_width * scale)), max(1, round(frame_height * scale)), scale
 
 
 def canvas_rect_to_frame_rect(
@@ -36,10 +36,10 @@ def canvas_rect_to_frame_rect(
     """Convert scaled UI drag coordinates back to clamped source video pixel coordinates."""
     if scale <= 0:
         raise ValueError("Scale must be positive")
-    x1 = max(0, min(frame_width - 1, int(round(start_xy[0] / scale))))
-    y1 = max(0, min(frame_height - 1, int(round(start_xy[1] / scale))))
-    x2 = max(0, min(frame_width - 1, int(round(end_xy[0] / scale))))
-    y2 = max(0, min(frame_height - 1, int(round(end_xy[1] / scale))))
+    x1 = max(0, min(frame_width - 1, round(start_xy[0] / scale)))
+    y1 = max(0, min(frame_height - 1, round(start_xy[1] / scale)))
+    x2 = max(0, min(frame_width - 1, round(end_xy[0] / scale)))
+    y2 = max(0, min(frame_height - 1, round(end_xy[1] / scale)))
     return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
 
 

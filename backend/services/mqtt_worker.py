@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
+from paho.mqtt import MQTTException
 from sqlalchemy import select
 
 import backend.db.session as db_session
@@ -90,8 +91,8 @@ class MQTTConsumerWorker:
         try:
             payload = json.loads(msg.payload.decode("utf-8"))
             process_observation_payload(payload, self.alert_engine)
-        except Exception as exc:
-            logger.exception("Failed handling MQTT message on %s: %s", msg.topic, exc)
+        except Exception:
+            logger.exception("Failed handling MQTT message on %s", msg.topic)
 
     def start(self) -> None:
         if self._thread is not None:
@@ -100,7 +101,7 @@ class MQTTConsumerWorker:
             self._client.connect_async(self.host, self.port, keepalive=30)
             self._client.loop_start()
             self._thread = threading.current_thread()
-        except Exception as exc:
+        except (MQTTException, OSError, ValueError) as exc:
             logger.warning("Initial MQTT connect deferred (%s); will keep retrying", exc)
 
     def stop(self) -> None:

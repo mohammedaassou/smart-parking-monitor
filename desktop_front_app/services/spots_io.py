@@ -30,7 +30,7 @@ def load_initial_spots(backend_url: str, video_path: Path) -> list[SpotZone]:
             items = resp.json()
             if items:
                 return [SpotZone(spot_id=s["spot_id"], polygon=s["polygon"]) for s in items]
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
         logger.info("Backend spots unavailable (%s); checking local spots.json", exc)
 
     local_file = video_path.parent / "spots.json"
@@ -114,7 +114,7 @@ class SpotsIOService:
                 headers={"Authorization": f"Bearer {token}"},
             )
             return resp.status_code == 200
-        except Exception as exc:
+        except httpx.HTTPError as exc:
             logger.warning("Failed pushing spots with active token (%s); saved locally only", exc)
             return False
         finally:

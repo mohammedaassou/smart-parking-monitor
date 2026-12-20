@@ -8,6 +8,8 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from paho.mqtt import MQTTException
+
 from desktop_front_app.state import AppState, spots_to_zones
 from vision_service.config import VisionSettings
 from vision_service.predictors import SpotPredictor
@@ -60,7 +62,7 @@ class LiveInferenceService:
             with self.state.lock:
                 self.state.mqtt_connected = True
             return True
-        except Exception as exc:
+        except (MQTTException, OSError, ValueError) as exc:
             logger.warning("MQTT connection deferred (%s)", exc)
             with self.state.lock:
                 self.state.mqtt_connected = False

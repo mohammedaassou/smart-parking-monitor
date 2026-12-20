@@ -101,7 +101,7 @@ def push_spots_to_backend(
             logger.warning("PUT /api/spots failed (%s): %s", put_resp.status_code, put_resp.text)
             return False
         return True
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
         logger.warning("Backend unreachable at %s (%s); saved locally only", base, exc)
         return False
     finally:

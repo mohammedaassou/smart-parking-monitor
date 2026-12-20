@@ -20,8 +20,13 @@ def resolve_weights_from_mlflow(
 
     try:
         import mlflow
+        from mlflow.exceptions import MlflowException
         from mlflow.tracking import MlflowClient
+    except ImportError as exc:
+        logger.info("MLflow unavailable (%s); using local weights %s", exc, fallback_path)
+        return fallback_path
 
+    try:
         mlflow.set_tracking_uri(tracking_uri)
         client = MlflowClient(tracking_uri=tracking_uri)
         mv = client.get_model_version_by_alias(model_name, alias)
@@ -30,7 +35,7 @@ def resolve_weights_from_mlflow(
         if pt_files:
             logger.info("Loaded @%s weights for '%s' from MLflow: %s", alias, model_name, pt_files[0])
             return str(pt_files[0])
-    except Exception as exc:
+    except (MlflowException, OSError, ValueError, RuntimeError) as exc:
         logger.info("MLflow @%s unavailable (%s); using local weights %s", alias, exc, fallback_path)
     return fallback_path
 

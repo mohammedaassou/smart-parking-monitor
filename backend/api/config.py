@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,7 @@ router = APIRouter(prefix="/api", tags=["config"])
 
 
 @router.get("/spots", response_model=list[SpotOut])
-def get_spots(db: Session = Depends(get_db)) -> list[SpotOut]:
+def get_spots(db: Annotated[Session, Depends(get_db)]) -> list[SpotOut]:
     """List active configured parking spots (public read for vision-service and Grafana)."""
     repo = ParkingRepository(db)
     return [
@@ -28,8 +30,8 @@ def get_spots(db: Session = Depends(get_db)) -> list[SpotOut]:
 @router.put("/spots", response_model=list[SpotOut])
 def update_spots(
     payload: SpotsUpdateRequest,
-    db: Session = Depends(get_db),
-    _: AdminUser = Depends(require_admin),
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[AdminUser, Depends(require_admin)],
 ) -> list[SpotOut]:
     """Replace active spot zones; rejects duplicates and requires admin auth (R1, R14)."""
     repo = ParkingRepository(db)
@@ -45,8 +47,8 @@ def update_spots(
 
 @router.get("/settings", response_model=SettingsOut)
 def get_settings_route(
-    db: Session = Depends(get_db),
-    _: AdminUser = Depends(require_admin),
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[AdminUser, Depends(require_admin)],
 ) -> SettingsOut:
     """Retrieve video source and alert rule settings (Admin only, R14)."""
     repo = ParkingRepository(db)
@@ -65,8 +67,8 @@ def get_settings_route(
 @router.put("/settings", response_model=SettingsOut)
 def update_settings_route(
     payload: SettingsUpdateRequest,
-    db: Session = Depends(get_db),
-    _: AdminUser = Depends(require_admin),
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[AdminUser, Depends(require_admin)],
 ) -> SettingsOut:
     """Update video source and alert thresholds (Admin only, R5, R11, R14)."""
     repo = ParkingRepository(db)

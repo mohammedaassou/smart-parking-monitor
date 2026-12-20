@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 
 import httpx
+from paho.mqtt import MQTTException
 
 from vision_service.annotator import AnnotatedVideoWriter, FrameAnnotator
 from vision_service.capture import StreamCapture
@@ -106,7 +107,7 @@ def run_service() -> None:
                             prev_video_time = vtime
 
                     time.sleep(0.25)
-            except Exception as exc:
+            except (httpx.HTTPError, MQTTException, OSError, RuntimeError, ValueError) as exc:
                 logger.warning("Capture loop interrupted (%s), retrying in 3s...", exc)
                 time.sleep(3.0)
     finally:

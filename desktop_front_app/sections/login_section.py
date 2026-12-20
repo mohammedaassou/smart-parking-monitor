@@ -8,7 +8,7 @@ from typing import Any
 
 import customtkinter as ctk
 
-from desktop_front_app.services.auth_client import AuthSession, login_admin
+from desktop_front_app.services.auth_client import AuthError, AuthSession, login_admin
 
 
 class LoginSection(ctk.CTkFrame):
@@ -101,7 +101,7 @@ class LoginSection(ctk.CTkFrame):
             try:
                 session = login_admin(self._backend_url, username, password)
                 self._auth_queue.put(("ok", session))
-            except Exception as exc:
+            except (AuthError, OSError, ValueError) as exc:
                 self._auth_queue.put(("err", str(exc)))
 
         threading.Thread(target=_authenticate, daemon=True).start()
