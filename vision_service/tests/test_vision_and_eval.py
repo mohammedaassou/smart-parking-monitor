@@ -15,6 +15,7 @@ from vision_service.predictors import (
 )
 from vision_service.spot_helpers import (
     extract_spots_from_mask,
+    load_spot_zones,
     persist_spots,
     push_spots_to_backend,
 )
@@ -120,3 +121,39 @@ def test_stream_capture_reads_mp4_frames(tmp_path: Path):
     assert len(packets) == 3
     assert [p.frame_index for p in packets] == [0, 2, 4]
     assert packets[0].video_time_sec is not None
+
+
+def test_load_spot_zones_seeds_empty_backend_from_local_files(tmp_path: Path):
+    mask = np.zeros((100, 160), dtype=np.uint8)
+    cv2.rectangle(mask, (10, 10), (50, 50), 255, -1)
+    cv2.imwrite(str(tmp_path / "mask.png"), mask)
+
+    stored_spots: list[dict] = []
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        if request.url.path == "/api/spots" and request.method == "GET":
+            return httpx.Response(200, json=stored_spots)
+        if request.url.path == "/auth/login":
+            return httpx.Response(200, json={"access_token": "tok123", "token_type": "bearer", "username": "admin", "role": "admin"})
+        if request.url.path == "/api/spots" and request.method == "PUT":
+            assert request.headers.get("Authorization") == "Bearer tok123"
+            body = json.loads(request.content.decode("utf-8"))
+            stored_spots.clear()
+            stored_spots.extend(body["spots"])
+            return httpx.Response(200, json=stored_spots)
+        return httpx.Response(404)
+
+    mock_client = httpx.Client(transport=httpx.MockTransport(handler))
+    zones = load_spot_zones(
+        "http://backend:8000",
+        fallback_dir=tmp_path,
+        http_client=mock_client,
+        username="admin",
+        password="secret",
+        sync_if_empty=True,
+    )
+    assert [z.spot_id for z in zones] == ["P-01"]
+    assert len(stored_spots) == 1
+    assert calls == [("GET", "/api/spots"), ("POST", "/auth/login"), ("PUT", "/api/spots")]
