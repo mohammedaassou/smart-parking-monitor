@@ -1,4 +1,4 @@
-"""Main CustomTkinter desktop entrypoint wiring Draw Spots and Live Occupancy sections."""
+"""Main CustomTkinter entry point for the desktop parking workspace."""
 from __future__ import annotations
 
 import argparse
@@ -8,10 +8,11 @@ from tkinter import filedialog
 import customtkinter as ctk
 
 from desktop_front_app.components import Navbar
-from desktop_front_app.sections import DrawSection, LiveSection, LoginSection
+from desktop_front_app.sections import DrawSection, LiveSection, LoginSection, SettingsSection
 from desktop_front_app.services.auth_client import AuthSession
 from desktop_front_app.services.inference import LiveInferenceService
 from desktop_front_app.services.playback import VideoPlaybackService, parse_speed_label
+from desktop_front_app.services.settings_client import SettingsClient
 from desktop_front_app.services.spots_io import SpotsIOService
 from desktop_front_app.state import AppState, SectionName
 from vision_service.config import VisionSettings, get_vision_settings
@@ -74,6 +75,9 @@ class ParkingDesktopApp:
             on_auto_restart_toggle=self.toggle_auto_restart,
             on_mqtt_toggle=self.toggle_mqtt,
         )
+        self.settings_section = SettingsSection(
+            self.body, SettingsClient(cfg.backend_api_url), lambda: self.state.auth_token,
+        )
         self.controls = self.live_section.controls
         self.pills = self.live_section.pills
         self.live_section.pack(fill="both", expand=True)
@@ -101,6 +105,9 @@ class ParkingDesktopApp:
             self.state.auth_token = None
             self.state.logged_in_user = None
             self.state.logged_in_role = None
+        self.settings_section.reset()
+        if self.state.active_section == "settings":
+            self.switch_section("live")
         self.navbar.set_user(None)
         self.workspace.pack_forget()
         self.login_section.clear_sensitive_fields()
@@ -115,16 +122,21 @@ class ParkingDesktopApp:
         self._schedule_tick()
 
     def switch_section(self, section: SectionName) -> None:
-        """Toggle between Draw Spots and Live Occupancy cleanly without restarting inference."""
+        """Show the selected section without restarting inference."""
+        if section == "settings" and not self._authenticated:
+            return
         self.state.active_section = section
         self.navbar.set_section(section)
+        sections = {"draw": self.draw_section, "live": self.live_section, "settings": self.settings_section}
+        for view in sections.values():
+            view.pack_forget()
+        sections[section].pack(fill="both", expand=True)
+
         if section == "draw":
-            self.live_section.pack_forget()
-            self.draw_section.pack(fill="both", expand=True)
             self.draw_section.load_video_frame()
+        elif section == "settings":
+            self.settings_section.refresh()
         else:
-            self.draw_section.pack_forget()
-            self.live_section.pack(fill="both", expand=True)
             self.playback.reset_clock(self.state.video_time_sec)
 
     def open_video(self, video_path: Path) -> None:

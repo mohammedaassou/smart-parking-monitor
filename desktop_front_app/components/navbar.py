@@ -1,4 +1,4 @@
-"""Top navigation bar switching between Draw Spots and Live Occupancy sections."""
+"""Top navigation for drawing spots, viewing occupancy, and editing alert settings."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -11,12 +11,13 @@ from desktop_front_app.state import SectionName
 _SECTION_LABELS: dict[SectionName, str] = {
     "draw": "Draw Spots",
     "live": "Live Occupancy",
+    "settings": "Settings",
 }
 _LABEL_TO_SECTION: dict[str, SectionName] = {v: k for k, v in _SECTION_LABELS.items()}
 
 
 class Navbar(ctk.CTkFrame):
-    """Header bar with app branding, section tabs (`Draw Spots` | `Live Occupancy`), and video picker."""
+    """Header bar with app branding, section tabs, and the video picker."""
 
     def __init__(
         self,

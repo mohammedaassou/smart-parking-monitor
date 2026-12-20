@@ -14,7 +14,7 @@ from PIL import Image
 from vision_service.predictors import SpotZone, VehicleDetection
 from vision_service.spot_helpers import summarize_occupancy
 
-SectionName = Literal["draw", "live"]
+SectionName = Literal["draw", "live", "settings"]
 
 
 def summarize_states(spots: list[SpotZone], states: dict[str, str]) -> tuple[int, int, str]:
