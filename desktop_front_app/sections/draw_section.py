@@ -51,12 +51,14 @@ class DrawSection(ctk.CTkFrame):
         state: AppState,
         spots_io: SpotsIOService,
         on_pick_mask: Callable[[], None] | None = None,
+        on_save_mask: Callable[[], None] | None = None,
     ) -> None:
         """Build Frame 1 canvas and spot-editing controls so users annotate spots in-app."""
         super().__init__(master, fg_color="transparent")
         self.state = state
         self.spots_io = spots_io
         self._on_pick_mask = on_pick_mask
+        self._on_save_mask = on_save_mask
 
         self._base_frame: np.ndarray | None = None
         self._bg_photo: ImageTk.PhotoImage | None = None
@@ -81,11 +83,15 @@ class DrawSection(ctk.CTkFrame):
         ).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
             btns, text="Load Mask (.png)", width=130, command=self._handle_mask,
-        ).pack(side="left")
+        ).pack(side="left", padx=(0, 6))
+        self.save_mask_btn = ctk.CTkButton(
+            btns, text="Save Mask (.png)", width=130, command=self._handle_save_mask,
+        )
+        self.save_mask_btn.pack(side="left")
 
         self.status_label = ctk.CTkLabel(
             toolbar,
-            text="Drag on Frame 1 to draw a spot. Changes auto-save locally & sync PostgreSQL.",
+            text="Drag on Frame 1 to draw a spot. Auto-saves locally & syncs PostgreSQL.",
             text_color="#475569",
             font=("Helvetica", 12),
         )
@@ -101,6 +107,11 @@ class DrawSection(ctk.CTkFrame):
         self.canvas.bind("<ButtonPress-1>", self._on_drag_start)
         self.canvas.bind("<B1-Motion>", self._on_drag_update)
         self.canvas.bind("<ButtonRelease-1>", self._on_drag_end)
+
+    @property
+    def frame_size(self) -> tuple[int, int]:
+        """Return loaded source frame dimensions `(width, height)` for mask export."""
+        return self._frame_w, self._frame_h
 
     def load_video_frame(self) -> None:
         """Load Frame 1 once onto the Canvas so interactive dragging never re-decodes video."""
@@ -129,8 +140,8 @@ class DrawSection(ctk.CTkFrame):
             x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
             self.canvas.create_rectangle(x1, y1, x2, y2, outline="#22c55e", width=2, tags="overlay")
             self.canvas.create_text(
-                x1 + 4, max(10, y1 - 8), text=item["spot_id"], fill="#22c55e",
-                anchor="w", font=("Helvetica", 10, "bold"), tags="overlay",
+                x1 + 3, max(8, y1 - 6), text=item["spot_id"], fill="#22c55e",
+                anchor="w", font=("Helvetica", 7), tags="overlay",
             )
 
         if status is not None:
@@ -184,3 +195,8 @@ class DrawSection(ctk.CTkFrame):
         """Trigger mask file picker callback to bulk-import spots from a binary PNG."""
         if self._on_pick_mask is not None:
             self._on_pick_mask()
+
+    def _handle_save_mask(self) -> None:
+        """Trigger save-mask callback to choose a folder/filename and export a binary PNG."""
+        if self._on_save_mask is not None:
+            self._on_save_mask()

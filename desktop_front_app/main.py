@@ -70,7 +70,13 @@ class ParkingDesktopApp:
         self.body = ctk.CTkFrame(self.workspace, fg_color="transparent")
         self.body.pack(fill="both", expand=True)
 
-        self.draw_section = DrawSection(self.body, self.state, self.spots_io, on_pick_mask=self.pick_mask)
+        self.draw_section = DrawSection(
+            self.body,
+            self.state,
+            self.spots_io,
+            on_pick_mask=self.pick_mask,
+            on_save_mask=self.save_mask,
+        )
         self.live_section = LiveSection(
             self.body,
             self.state,
@@ -172,6 +178,28 @@ class ParkingDesktopApp:
         if selected:
             imported, synced = self.spots_io.import_mask(Path(selected), auto_push=True)
             self.draw_section.refresh_canvas(f"Imported {len(imported)} spot(s) (DB synced={synced})")
+
+    def save_mask(self) -> None:
+        """Open native save dialog so users pick a destination folder and export spots as mask PNG."""
+        with self.state.lock:
+            has_spots = bool(self.state.spots)
+        if not has_spots:
+            self.draw_section.refresh_canvas("Draw or load at least one spot before saving mask")
+            return
+        frame_w, frame_h = self.draw_section.frame_size
+        if frame_w <= 1 or frame_h <= 1:
+            self.draw_section.refresh_canvas("Load a video frame before saving mask")
+            return
+        selected = filedialog.asksaveasfilename(
+            title="Save Spot Mask Image",
+            initialdir=str(self.state.video_path.parent),
+            initialfile="mask.png",
+            defaultextension=".png",
+            filetypes=[("PNG Image", "*.png"), ("All files", "*.*")],
+        )
+        if selected:
+            saved_path = self.spots_io.export_mask_image(Path(selected), frame_w, frame_h)
+            self.draw_section.refresh_canvas(f"Saved mask image to {saved_path}")
 
     def toggle_play(self) -> None:
         """Pause or resume 1x playback while keeping the Play/Pause button synchronized."""

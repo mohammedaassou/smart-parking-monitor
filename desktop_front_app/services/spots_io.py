@@ -15,6 +15,7 @@ from vision_service.spot_helpers import (
     load_spot_zones,
     persist_spots,
     push_spots_to_backend,
+    spots_to_mask,
 )
 
 
@@ -143,3 +144,18 @@ class SpotsIOService:
             self.state.spot_states = {}
         _, _, synced = self.persist_current(width, height, auto_push=auto_push)
         return spots, synced
+
+    def export_mask_image(self, output_path: Path, frame_width: int, frame_height: int) -> Path:
+        """Render current spots into a binary PNG mask image at the user-selected destination."""
+        if frame_width <= 0 or frame_height <= 0:
+            raise ValueError("Frame dimensions must be positive")
+        with self.state.lock:
+            spots_copy = [dict(s) for s in self.state.spots]
+        target = Path(output_path)
+        if not target.suffix:
+            target = target.with_suffix(".png")
+        mask = spots_to_mask(spots_copy, width=frame_width, height=frame_height)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(target), mask):
+            raise RuntimeError(f"Could not write mask image: {target}")
+        return target

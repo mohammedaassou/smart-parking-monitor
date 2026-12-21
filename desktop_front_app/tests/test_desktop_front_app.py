@@ -425,3 +425,50 @@ def test_load_for_video_auto_seeds_empty_backend_with_active_jwt(tmp_path: Path)
     loaded = spots_io.load_for_video(video, http_client=httpx.Client(transport=httpx.MockTransport(handler)))
     assert [s["spot_id"] for s in loaded] == ["P-01"]
     assert [s["spot_id"] for s in pushed] == ["P-01"]
+
+
+def test_draw_section_small_spot_label_and_save_mask_dialog(tmp_path: Path, monkeypatch):
+    video = _make_sample_video(tmp_path / "lot.mp4")
+    export_dir = tmp_path / "exports"
+    chosen_file = export_dir / "custom_mask.png"
+    dialog_calls: list[dict] = []
+
+    def fake_asksaveasfilename(**kwargs) -> str:
+        dialog_calls.append(kwargs)
+        return str(chosen_file)
+
+    monkeypatch.setattr("desktop_front_app.main.filedialog.asksaveasfilename", fake_asksaveasfilename)
+
+    cfg = VisionSettings(backend_api_url="http://offline.invalid")
+    root = ctk.CTk()
+    root.withdraw()
+    app = ParkingDesktopApp(root=root, cfg=cfg, video_path=video, speed=1.0)
+    try:
+        app.open_video(video)
+        app.switch_section("draw")
+        assert app.spots_io.add_rect(10, 10, 50, 50, 160, 120, auto_push=False) is not None
+        app.draw_section.refresh_canvas("Added P-01")
+
+        # Verify P-xx spot labels use compact font size 7
+        text_items = [
+            item for item in app.draw_section.canvas.find_withtag("overlay")
+            if app.draw_section.canvas.type(item) == "text"
+        ]
+        assert len(text_items) == 1
+        assert app.draw_section.canvas.itemcget(text_items[0], "font") == "Helvetica 7"
+
+        # Trigger Save Mask (.png) button callback and confirm folder dialog + exported PNG
+        assert app.draw_section.save_mask_btn.cget("text") == "Save Mask (.png)"
+        app.draw_section._handle_save_mask()
+        assert len(dialog_calls) == 1
+        assert dialog_calls[0]["initialdir"] == str(video.parent)
+        assert dialog_calls[0]["initialfile"] == "mask.png"
+        assert chosen_file.is_file()
+
+        exported = cv2.imread(str(chosen_file), cv2.IMREAD_GRAYSCALE)
+        assert exported is not None
+        assert exported.shape == (120, 160)
+        assert int(exported[30, 30]) == 255
+        assert int(exported[0, 0]) == 0
+    finally:
+        app.shutdown()
