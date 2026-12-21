@@ -34,9 +34,9 @@ CREATE INDEX IF NOT EXISTS ix_obs_spot_time
 CREATE TABLE IF NOT EXISTS alert_rules (
     id SERIAL PRIMARY KEY,
     parking_id INT NOT NULL REFERENCES parkings(id) ON DELETE CASCADE,
-    threshold_pct INT NOT NULL DEFAULT 90 CHECK (threshold_pct BETWEEN 1 AND 100),
+    threshold_pct INT NOT NULL DEFAULT 60 CHECK (threshold_pct BETWEEN 1 AND 100),
     hold_seconds INT NOT NULL DEFAULT 10 CHECK (hold_seconds >= 0),
-    reactivation_pct INT NOT NULL DEFAULT 80 CHECK (reactivation_pct BETWEEN 0 AND 99),
+    reactivation_pct INT NOT NULL DEFAULT 50 CHECK (reactivation_pct BETWEEN 0 AND 99),
     recipient_email VARCHAR(255) NOT NULL,
     is_armed BOOLEAN NOT NULL DEFAULT TRUE
 );

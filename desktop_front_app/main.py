@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import sys
+import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
+from PIL import Image, ImageTk
 
 from desktop_front_app.components import Navbar
 from desktop_front_app.sections import (
@@ -24,6 +27,48 @@ from desktop_front_app.state import AppState, SectionName
 from vision_service.config import VisionSettings, get_vision_settings
 
 GRAFANA_DASHBOARD_URL = "http://localhost:3000/d/smart-parking-history"
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+APP_ICON_PNG = ASSETS_DIR / "app_icon.png"
+APP_ICON_ICO = ASSETS_DIR / "app_icon.ico"
+
+
+def apply_app_icon(
+    root: ctk.CTk,
+    png_path: Path = APP_ICON_PNG,
+    ico_path: Path = APP_ICON_ICO,
+) -> ImageTk.PhotoImage | None:
+    """Attach the Smart Parking icon to the window title bar and OS dock/taskbar."""
+    photo: ImageTk.PhotoImage | None = None
+    if png_path.is_file():
+        with Image.open(png_path) as icon_img:
+            photo = ImageTk.PhotoImage(icon_img.copy(), master=root)
+        try:
+            root.iconphoto(True, photo)
+        except tk.TclError:
+            pass
+    if sys.platform.startswith("win") and ico_path.is_file():
+        root.after(200, lambda: root.wm_iconbitmap(str(ico_path)))
+    return photo
+
+
+def maximize_window(root: ctk.CTk) -> tuple[int, int]:
+    """Open the desktop monitor at full screen size on startup while keeping OS dialogs usable."""
+    sw = max(1180, int(root.winfo_screenwidth()))
+    sh = max(790, int(root.winfo_screenheight()))
+    root.geometry(f"{sw}x{sh}+0+0")
+    try:
+        is_withdrawn = root.state() == "withdrawn"
+    except tk.TclError:
+        is_withdrawn = False
+    if not is_withdrawn:
+        try:
+            if sys.platform == "darwin" or sys.platform.startswith("win"):
+                root.state("zoomed")
+            else:
+                root.attributes("-zoomed", True)
+        except tk.TclError:
+            pass
+    return sw, sh
 
 
 class ParkingDesktopApp:
@@ -48,7 +93,9 @@ class ParkingDesktopApp:
         self._authenticated = False
 
         self.root.title("Smart Parking — Desktop Monitor (CustomTkinter)")
-        self.root.geometry("1180x790")
+        self._app_icon = apply_app_icon(self.root)
+        self.root.minsize(1024, 680)
+        maximize_window(self.root)
         self.root.configure(fg_color="#f1f5f9")
 
         self.login_section = LoginSection(

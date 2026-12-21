@@ -532,3 +532,55 @@ def test_pick_video_resets_old_spots_prompts_draw_spots_and_grafana_redirect(tmp
         assert opened_urls == ["http://localhost:3000/d/smart-parking-history"]
     finally:
         app.shutdown()
+
+
+def test_app_opens_fullscreen_geometry_and_sets_icon(tmp_path: Path, monkeypatch):
+    from desktop_front_app.main import APP_ICON_ICO, APP_ICON_PNG, maximize_window
+
+    assert APP_ICON_PNG.is_file()
+    assert APP_ICON_ICO.is_file()
+
+    video = _make_sample_video(tmp_path / "lot.mp4")
+    cfg = VisionSettings(backend_api_url="http://offline.invalid")
+    root = ctk.CTk()
+    root.withdraw()
+    app = ParkingDesktopApp(root=root, cfg=cfg, video_path=video, speed=1.0)
+    try:
+        assert app._app_icon is not None
+        assert app._app_icon.width() == 512 and app._app_icon.height() == 512
+
+        class _FakeVisibleRoot:
+            def __init__(self) -> None:
+                self.geometries: list[str] = []
+                self.states: list[str] = []
+                self.attrs: list[tuple] = []
+
+            def winfo_screenwidth(self) -> int:
+                return 1920
+
+            def winfo_screenheight(self) -> int:
+                return 1080
+
+            def geometry(self, spec: str) -> None:
+                self.geometries.append(spec)
+
+            def state(self, val: str | None = None) -> str:
+                if val is not None:
+                    self.states.append(val)
+                return "normal"
+
+            def attributes(self, *args) -> None:
+                self.attrs.append(args)
+
+        fake_root = _FakeVisibleRoot()
+        monkeypatch.setattr("desktop_front_app.main.sys.platform", "darwin")
+        assert maximize_window(fake_root) == (1920, 1080)  # type: ignore[arg-type]
+        assert fake_root.geometries == ["1920x1080+0+0"]
+        assert fake_root.states == ["zoomed"]
+
+        fake_linux = _FakeVisibleRoot()
+        monkeypatch.setattr("desktop_front_app.main.sys.platform", "linux")
+        assert maximize_window(fake_linux) == (1920, 1080)  # type: ignore[arg-type]
+        assert fake_linux.attrs == [("-zoomed", True)]
+    finally:
+        app.shutdown()
