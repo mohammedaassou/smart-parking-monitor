@@ -22,8 +22,6 @@ include::src/02_architecture_constraints.adoc[]
 
 include::src/03_context_and_scope.adoc[]
 
-include::src/04_solution_strategy.adoc[]
-
 include::src/05_building_block_view.adoc[]
 
 include::src/06_runtime_view.adoc[]
@@ -33,21 +31,3 @@ include::src/07_deployment_view.adoc[]
 include::src/08_crosscutting_concepts.adoc[]
 
 include::src/09_architecture_decisions.adoc[]
-
-include::src/10_quality_requirements.adoc[]
-
-include::src/11_risks_and_technical_debt.adoc[]
-
-include::src/12_glossary.adoc[]
-
-[[section-resources]]
-== Ressources
-
-[cols="2,4,3", options="header"]
-|===
-| Sujet | Description | Lien
-
-| IoU (Intersection over Union)
-| Explication visuelle du calcul de recouvrement entre deux boîtes englobantes (utilisé pour associer les véhicules détectés par YOLO aux zones de places).
-| https://youtu.be/RgQbweTwrkU?si=v-k-uAZ0qvlS3zsy[Vidéo YouTube : IoU]
-|===

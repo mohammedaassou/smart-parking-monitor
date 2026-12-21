@@ -1,33 +1,39 @@
 [[section-runtime-view]]
 == Vue d'exécution
 
-Cette section décrit les deux parcours principaux : la préparation et l'évaluation hors-ligne dans MLflow, puis l'exécution vidéo avec stockage, alertes e-mail et affichage dans Grafana.
+Cette section montre étape par étape comment le système fonctionne grâce à des diagrammes de séquence simples : préparation et choix du modèle IA, analyse vidéo jusqu'à l'alerte et Grafana, et enfin connexion administrateur pour configurer les places et les seuils.
 
-=== Scénario 1 : Évaluation Deep Learning hors-ligne (`models_training` vers MLflow)
+=== Scénario 1 : Entraîner et choisir le meilleur modèle (vers MLflow)
 
-1. Création du masque caméra : l'administrateur se connecte dans `desktop_front_app/` (`Draw Spots`) pour dessiner les zones sur la 1re image ou importer un fichier `mask.png` avec `spot_helpers.py` (1 masque par vue caméra).
-2. Préparation du jeu de test (`build_dataset.py`) : le script sélectionne des images d'une vidéo `.mp4` avec `np.linspace`, lit les places depuis `mask.png` (`extract_spots_from_mask`), en option exporte les vignettes (`--crops`) et génère `manifest.json` avec des étiquettes initiales à compléter (`TC4`).
-3. Entraînement et benchmark (`train.py` et `evaluate.py`) :
-   * En option, `train.py` entraîne `ParkingCNN` sur `empty/` et `not_empty/` avec `train_test_split` et sauve `models_training/artifacts/parking_cnn_best.pt`.
-   * `evaluate.py` teste soit `YOLOPredictor`, soit `CNNPredictor` (`--predictor cnn`) sur le même `manifest.json` via `SpotPredictor.predict(frame, spots)`.
-4. Promotion dans MLflow (`R15`) : les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` partent vers MLflow (`localhost:5001`). Le meilleur modèle qui atteint `F1 >= 0,90` (seuil configurable via `--f1-threshold`) reçoit l'alias `@champion`.
+.Diagramme de séquence : préparation des données, entraînement et promotion dans MLflow
+image::6_0_training_sequence.png[Diagramme de séquence entraînement et MLflow, width=100%]
 
-=== Scénario 2 : Exécution nominale sur vidéo enregistrée, alerte et Grafana
+1. **Création du masque du parking :** l'administrateur ouvre l'application de bureau, dessine les rectangles des places sur la première image de la vidéo (ou importe un masque existant) et l'enregistre.
+2. **Préparation du jeu de test :** le pipeline d'entraînement extrait plusieurs images de la vidéo, découpe chaque place en vignettes et prépare le jeu de test.
+3. **Entraînement et comparaison :** le modèle CNN est entraîné sur les vignettes libres et occupées, puis les modèles YOLO et CNN sont testés sur exactement les mêmes images.
+4. **Enregistrement dans MLflow :** les scores (précision, rappel, score F1) et la matrice de confusion sont envoyés vers MLflow. Le meilleur modèle reçoit l'étiquette de modèle champion.
 
-Prenons l'exemple d'un parking de 10 places (`P-01` à `P-10`) avec un seuil d'alerte réglé à `90 %` :
+=== Scénario 2 : Analyse d'une vidéo, alerte par e-mail et affichage Grafana
 
-.Scénario nominal : connexion Admin, modèle `@champion`, MQTT, Resend et Grafana
-image::6_1_nominal_flow.png[Scénario nominal, width=100%]
+Prenons l'exemple simple d'un parking de **10 places** avec un seuil d'alerte réglé à **90 %** pendant **10 secondes** :
 
-1. Configuration (`start:app` ou `/docs`) : l'administrateur se connecte (`POST /auth/login`, `R14`) et enregistre les 10 places (`PUT /api/spots`, `R1`). Dans l'onglet `Settings`, il retrouve la règle enregistrée puis peut modifier le destinataire, le seuil d'occupation, la durée de maintien et le seuil de réactivation (`GET/PUT /api/settings`). Le choix de la vidéo reste dans `Open Video`.
-2. Prédiction `@champion` (`vision-service` ou `start:app`) : `registry.py` charge `@champion` (`YOLOPredictor` ou `CNNPredictor`) depuis MLflow. Le lecteur vidéo envoie les images, le prédicteur classe chaque place (`R2`) et `annotator.py` génère en option le fichier `.mp4` annoté en vert et rouge (`R3`).
-3. Envoi MQTT (`R4`) : `publisher.py` publie chaque observation `{spot_id: "P-09", state: "occupied", video_time_sec, observed_at, session_id}` sur Mosquitto.
-4. Enregistrement et alerte (`backend`) : `MQTTConsumerWorker` écrit l'observation dans PostgreSQL (`R6`). Dès que 9 places sur 10 (`90 %`) sont occupées pendant `hold_seconds`, `AlertEngine` envoie un seul e-mail via Resend et note l'envoi dans `alert_events` (`R5`, `R11`).
-5. Affichage dans Grafana (`localhost:3000`) : toutes les `5 s`, Grafana lit PostgreSQL pour afficher la jauge à `90 %`, l'état des 10 places, l'historique sur la période choisie (`R7`) et le journal des alertes.
+.Vue d'ensemble du parcours d'une détection jusqu'à l'alerte et Grafana
+image::6_1_nominal_flow.png[Parcours nominal étape par étape, width=100%]
 
-=== Extension future (V2) : Perte de flux vidéo en direct (`R8` à `R10`, `R12`)
+.Diagramme de séquence : détection en direct, messagerie MQTT, alerte Resend et Grafana
+image::6_2_detection_alert_sequence.png[Diagramme de séquence détection et alerte, width=100%]
 
-.Scénario d'évolution V2 : perte de flux vidéo, état `unknown` et reprise automatique
-image::6_2_stream_loss_recovery.png[Scénario perte de flux et reprise, width=100%]
+1. **Chargement du modèle champion :** au lancement, l'application de bureau demande le modèle actif à MLflow.
+2. **Analyse vidéo :** l'application lit la vidéo et classe chaque place comme libre (cadre vert) ou occupée (cadre rouge).
+3. **Envoi sur MQTT :** les résultats de chaque place (numéro, état, confiance, temps dans la vidéo et identifiant de session) sont publiés vers le serveur de messagerie MQTT.
+4. **Sauvegarde et alerte :** le serveur API enregistre chaque mesure dans PostgreSQL. Quand **9 places sur 10 (90 %)** restent occupées pendant 10 secondes, le moteur d'alertes envoie **un seul e-mail** via Resend et note l'envoi en base.
+5. **Visualisation dans Grafana :** toutes les 5 secondes, Grafana lit la base de données pour afficher le taux à 90 %, le détail des 10 places, la courbe historique et la liste des alertes.
 
-Si une future version lit une caméra IP/RTSP en direct (`R8`) et qu'aucune image n'arrive pendant plus de `10 s`, les places passent à l'état `unknown` (`R9`). La sécurité déjà présente dans `AlertEngine` suspend le taux d'occupation et bloque les e-mails Resend jusqu'au retour du flux (`R12`).
+=== Scénario 3 : Connexion administrateur, dessin des places et réglages d'alerte
+
+.Diagramme de séquence : connexion administrateur, sauvegarde des places et mise à jour des seuils
+image::6_3_admin_config_sequence.png[Diagramme de séquence connexion et configuration admin, width=100%]
+
+1. **Connexion sécurisée :** l'administrateur saisit son identifiant et son mot de passe dans l'application de bureau. Le serveur vérifie le compte chiffré en base et renvoie un jeton d'accès.
+2. **Gestion des places :** l'administrateur dessine les nouvelles places (ou importe un masque), puis l'application envoie la liste complète au serveur avec le jeton d'accès pour la sauvegarder.
+3. **Réglage des alertes :** dans l'onglet Paramètres, l'administrateur modifie l'adresse e-mail, le seuil d'occupation, la durée de maintien et le seuil de retour, immédiatement enregistrés en base.

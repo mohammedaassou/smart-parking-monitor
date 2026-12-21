@@ -1,55 +1,55 @@
 [[section-context-and-scope]]
 == Contexte et périmètre
 
-Cette section montre comment le système fonctionne avec ses utilisateurs, les vidéos locales, le pipeline Deep Learning et les services externes.
+Cette section montre qui utilise le système et comment les différents composants échangent des informations entre eux.
 
 === Contexte métier
 
 .Contexte métier du système Smart Parking
 image::03_business_context.png[Contexte métier, width=100%]
 
-* Fichiers vidéo `.mp4` et masque caméra : fournissent les séquences enregistrées du parking (1 masque par vue caméra, préparé via `desktop_front_app/` et `spot_helpers.py`).
-* Administrateur : se connecte dans `desktop_front_app/` (`POST /auth/login`), dessine les places dans `Draw Spots` (enregistrées via `PUT /api/spots`), choisit la vidéo active et règle les seuils d'alerte (`R1`, `R14`).
-* Conducteur / Gestionnaire : consulte les places libres, les places occupées, le taux `%`, l'historique par période (`R7`) et le journal des alertes dans Grafana (`localhost:3000`).
-* Professeur / Évaluateur : vérifie les métriques (`Precision`, `Recall`, `F1-score`) et les matrices de confusion de `YOLOPredictor` et `CNNPredictor` dans MLflow (`localhost:5001`), ainsi que la vidéo `.mp4` annotée.
-* Resend (service e-mail externe) : reçoit les requêtes du backend pour envoyer un e-mail au gestionnaire quand le parking atteint le seuil configuré (`R5`, `R11`).
+* **Vidéos du parking :** fournissent les images filmées du parking sous un angle fixe.
+* **Administrateur :** se connecte dans l'application de bureau, dessine ou importe les places du parking, choisit la vidéo à analyser et règle les seuils d'alerte.
+* **Conducteur / Gestionnaire :** consulte le nombre de places libres et occupées, le taux d'occupation, l'historique par période et la liste des alertes dans Grafana.
+* **Professeur / Évaluateur :** compare les scores des modèles (précision, rappel, score F1 et matrice de confusion) dans MLflow et observe la détection en direct.
+* **Service d'e-mails (Resend) :** envoie un e-mail au gestionnaire lorsque le parking dépasse le seuil configuré.
 
 === Contexte technique
 
-.Contexte technique et protocoles d'échange
+.Contexte technique et échanges entre services
 image::03_technical_context.png[Contexte technique, width=100%]
 
 [cols="2,2,2,4", options="header"]
 |===
-| Interface | Émetteur vers Récepteur | Protocole / Format | Rôle et contenu échangé
+| Échange | De → Vers | Moyen utilisé | Ce qui est envoyé
 
-| Données et évaluation
-| Vidéos `.mp4` / `mask.png` vers `models_training` puis `mlflow`
-| Python et HTTP (`mlflow-artifacts:/`)
-| Extraction d'images de test et vignettes (`empty/`, `not_empty/`), entraînement `ParkingCNN`, benchmark `YOLOPredictor` ou `CNNPredictor` et promotion `@champion` (`R15`).
+| Entraînement et choix du modèle
+| Préparation IA → Registre MLflow
+| Requêtes HTTP
+| Les scores d'évaluation, les graphiques de performance et les modèles prêts à l'emploi, dont le meilleur modèle actif.
 
-| Lecture vidéo
-| Fichiers `.mp4` (`./data`) vers `vision-service`
-| OpenCV (`cv2.VideoCapture`)
-| Lecture image par image de la vidéo enregistrée et export optionnel d'un `.mp4` annoté en vert et rouge.
+| Analyse vidéo
+| Vidéos du parking → Application de bureau
+| Lecture vidéo locale
+| Les images successives de la vidéo et les cadres verts/rouges dessinés sur chaque place.
 
-| Administration API
-| Admin vers et depuis `backend` (FastAPI)
-| HTTP/HTTPS REST + Cookie JWT (Swagger `/docs`)
-| Connexion `username` / `password` (`R14`), gestion des zones `spots` (`R1`), source vidéo et seuils d'alerte (`R5`, `R11`).
+| Administration
+| Application de bureau ↔ Serveur API
+| API REST sécurisée
+| Connexion administrateur, sauvegarde des places dessinées et mise à jour des règles d'alerte.
 
-| Bus d'événements
-| `vision-service` vers `mosquitto` puis `backend`
-| MQTT (JSON, QoS 1)
-| Envoi des observations `{spot_id, state, confidence, video_time_sec, observed_at, session_id}` sans modifier les champs (`R4`).
+| Envoi des états
+| Application de bureau → Messagerie MQTT → Serveur API
+| Messages MQTT
+| L'état de chaque place (libre ou occupée), le niveau de confiance, le temps dans la vidéo et la session en cours.
 
-| Stockage et tableaux de bord
-| `backend` avec PostgreSQL, lu par Grafana
-| SQL (TCP)
-| Sauvegarde des parkings, places, règles d'alerte, comptes Admin et observations (`R6`), puis requêtes lecture seule Grafana (`R3`, `R7`).
+| Stockage et graphiques
+| Serveur API → Base de données ← Grafana
+| Requêtes SQL
+| Enregistrement des parkings, des places, de l'historique d'occupation et des alertes, puis lecture par Grafana.
 
-| Notification e-mail
-| `backend` (`AlertEngine`) vers API Resend
-| REST HTTPS (JSON + clé API)
-| Envoi d'e-mails d'alerte quand la capacité est atteinte avec hystérésis (`R5`, `R11`).
+| Alertes par e-mail
+| Serveur API → Service d'e-mails (Resend)
+| Requête HTTPS sécurisée
+| L'e-mail d'alerte envoyé au gestionnaire quand le parking est presque plein.
 |===

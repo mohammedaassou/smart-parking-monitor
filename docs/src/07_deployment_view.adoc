@@ -1,48 +1,39 @@
 [[section-deployment-view]]
 == Vue de déploiement
 
-Le système s'installe et démarre de la même manière sur macOS, Windows et Linux (`R18`) grâce à Docker Compose pour les services serveur et `uv` (`pyproject.toml` et `uv.lock`) pour l'entraînement, le test des modèles et l'application desktop CustomTkinter.
+Le système s'installe de la même façon sur macOS, Windows et Linux. Les services serveur tournent dans des conteneurs Docker, tandis que l'application de bureau et l'entraînement IA tournent directement sur l'ordinateur local avec Python et `uv`.
 
-.Vue de déploiement : Docker Compose, MLflow et exécution locale
+.Vue de déploiement : ordinateur local et conteneurs Docker
 image::7_1_deployment.png[Vue de déploiement, width=100%]
 
-=== Services Docker Compose
+=== Services lancés dans Docker
 
 [cols="2,4,2", options="header"]
 |===
-| Conteneur | Rôle et configuration | Ports / Volumes
+| Service Docker | Rôle simple | Accès / Stockage
 
-| `vision-service`
-| Exécute `service.py` sans interface graphique (`capture.py`, `registry.py`, `@champion`, `annotator.py`, `publisher.py`) sur les vidéos `.mp4` montées dans `/data`.
-| Réseau Docker interne ; volume `./data:/data`
+| Base de données (PostgreSQL)
+| Stocke durablement les parkings, places, observations, règles d'alerte, alertes envoyées et comptes administrateurs.
+| Port `5432`, volume persistant
 
-| `mosquitto`
-| Broker MQTT qui relie la détection vidéo et le backend.
-| `1883` (interne et hôte)
+| Messagerie (Mosquitto MQTT)
+| Fait circuler les états des places entre l'application de bureau et le serveur API.
+| Port `1883`, volume persistant
 
-| `backend-api`
-| API FastAPI (`api/`, `services/`, `db/`) sans page HTML maison : expose Swagger `/docs`, la connexion Admin (`R14`), les routes REST, `MQTTConsumerWorker` et `ResendNotifier`.
-| `8000:8000`
+| Serveur API (FastAPI)
+| Gère la connexion administrateur, les routes de configuration, la réception MQTT et l'envoi d'e-mails via Resend.
+| Port `8000` (interface interactive disponible)
 
-| `postgres`
-| Base PostgreSQL 16 persistante (`parkings`, `spots`, `observations`, `alert_rules`, `alert_events`, `admin_users`).
-| `5432:5432`, volume `pg_data`
+| Registre de modèles (MLflow)
+| Garde les scores, les graphiques d'évaluation et les modèles enregistrés, accessibles par réseau local.
+| Port `5001`, volume persistant
 
-| `grafana`
-| Grafana OSS : unique tableau de bord (compteurs live, état par place, historique et alertes) en lecture seule sur PostgreSQL.
-| `3000:3000`, volume `grafana_data`
-
-| `mlflow`
-| Serveur MLflow lancé avec `--serve-artifacts --artifacts-destination /mlflow/artifacts` pour recevoir les fichiers `.pt` et graphiques par HTTP (`mlflow-artifacts:/`).
-| `5001:5000`, volume `mlflow_data`
+| Tableau de bord (Grafana)
+| Affiche les compteurs en direct, l'état de chaque place, l'historique et le journal des alertes en lisant la base de données.
+| Port `3000`, volume persistant
 |===
 
-=== Outils lancés en local sur la machine hôte (`uv run`)
+=== Programmes lancés sur l'ordinateur local
 
-* `models_training` (`build_dataset.py`, `train.py`, `evaluate.py`) : tourne sur le poste local via `uv run python -m models_training...` pour préparer `frames/`, `empty/`, `not_empty/` et `manifest.json`, entraîner `ParkingCNN`, évaluer YOLO ou CNN et envoyer `@champion` vers `http://localhost:5001`.
-* `desktop_front_app/` et `vision_service.spot_helpers` : l'application desktop CustomTkinter (`uv run start:app`) fournit l'écran de connexion, `Draw Spots` et la vue `Live Occupancy`, tandis que `python -m vision_service.spot_helpers --load-mask ...` permet l'import rapide en ligne de commande. Quand vous utilisez `start:app`, lancez uniquement les 5 services Docker centraux (`docker compose up -d postgres mosquitto mlflow grafana backend-api`) pour éviter que `vision-service` en conteneur publie des messages MQTT en même temps. Aucun code GUI n'existe dans le conteneur `vision-service`.
-
-[NOTE]
-====
-Évolution future (V2) : la documentation garde en réserve un profil `stream-simulator` (`MediaMTX` et `FFmpeg` sur les ports `8554` et `8888`) ainsi qu'un pipeline `.github/workflows/ci-cd.yml` pour d'éventuelles caméras en direct.
-====
+* **Application de bureau :** lancée localement avec `uv`. Elle affiche la vidéo en plein écran, permet de dessiner les places, récupère le modèle champion depuis MLflow, publie les mesures vers MQTT et ouvre Grafana en un clic.
+* **Entraînement et évaluation des modèles :** exécutés en local avec `uv` pour préparer les images, entraîner le modèle CNN, comparer les modèles et publier le champion dans MLflow.

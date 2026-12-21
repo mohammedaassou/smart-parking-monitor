@@ -1,56 +1,56 @@
 [[section-architecture-constraints]]
 == Contraintes d'architecture
 
-Cette section liste les règles techniques, les choix de méthode et les conventions suivis dans tout le projet.
+Cette section résume les règles techniques et organisationnelles suivies tout au long du projet.
 
 === Contraintes techniques
 
 [cols="1,2,4", options="header"]
 |===
-| ID | Contrainte | Contexte et justification
+| ID | Contrainte | Explication simple
 
 | TC1
-| Caméra à angle fixe (1 masque par vue)
-| Les zones des places (`spots`) utilisent des coordonnées en pixels sur une caméra fixe (`mask.png` ou `spots.json`). Plusieurs vidéos prises sous le même angle (matin, nuit, pluie) réutilisent le même masque. On crée un nouveau masque seulement si l'angle de la caméra change (`R1`).
+| Caméra fixe (un masque par angle)
+| Chaque place est repérée par sa position sur l'image. Toutes les vidéos filmées sous le même angle (matin, soir, pluie) réutilisent le même masque. On redessine les places seulement si la caméra change d'angle.
 
 | TC2
-| Exécution locale sur vidéos `.mp4`
-| Le projet fonctionne sans caméra IP réelle ni simulateur 3D lourd (comme CARLA) en lisant des fichiers `.mp4` dans `data/videos/`.
+| Travail sur vidéos enregistrées
+| Le projet fonctionne en local sur des vidéos enregistrées, sans avoir besoin d'une vraie caméra IP ni d'un simulateur 3D lourd.
 
 | TC3
-| Écosystème Python unifié (`uv`)
-| L'évaluation hors-ligne (`models_training`), la vision (`vision_service` : OpenCV, Ultralytics YOLO, PyTorch, Shapely), l'application desktop (`desktop_front_app` : CustomTkinter) et le backend (`FastAPI`, SQLAlchemy) partagent un seul `pyproject.toml` et `uv.lock` (`R18`).
+| Un seul environnement Python
+| L'entraînement des modèles, la détection vidéo, l'application de bureau et le serveur API partagent le même environnement Python géré par `uv`.
 
 | TC4
-| Jeu de test vérifié et indépendant
-| Les manifestes générés par `models_training/build_dataset.py` (`R15`) sont annotés sur des séquences séparées des réglages initiaux pour éviter une évaluation biaisée.
+| Jeu de test séparé et vérifié
+| Les images utilisées pour évaluer les modèles sont vérifiées séparément afin d'obtenir des scores fiables et honnêtes.
 
 | TC5
-| Contrôle du stockage local (hors Git)
-| Les vidéos `.mp4`, vignettes (`empty/`, `not_empty/`), poids `.pt` et artefacts MLflow sont ignorés par Git (`.gitignore`) et restent sur la machine locale (images `.jpg` espacées et volume Docker `mlflow_data`).
+| Stockage maîtrisé
+| Les modèles entraînés volumineux et les résultats temporaires restent stockés localement ou dans les volumes Docker plutôt que d'alourdir l'historique du code.
 
 | TC6
-| Sécurité des routes d'administration (`R14`)
-| Toute route qui modifie les places, la vidéo active ou les seuils demande une session admin (`username` et `password`) vérifiée côté serveur.
+| Accès administrateur protégé
+| Toute modification des places, de la vidéo ou des règles d'alerte exige une connexion administrateur vérifiée par le serveur.
 |===
 
 === Contraintes organisationnelles
 
 [cols="1,2,4", options="header"]
 |===
-| ID | Contrainte | Contexte et justification
+| ID | Contrainte | Explication simple
 
 | OC1
-| Simplicité et maintenance facile
-| Il n'y a pas d'interface web HTML/JS maison ni de flux temps réel complexe (WebSocket, MJPEG ou SSE). Grafana et Swagger `/docs` couvrent la visualisation et la configuration.
+| Simplicité avant tout
+| Pas de site web complexe à maintenir : Grafana sert de tableau de bord et l'application de bureau sert au pilotage et au dessin des places.
 
 | OC2
-| Rôle clair pour chaque outil
-| Chaque brique (PyTorch/YOLO, scikit-learn, Shapely, MLflow, FastAPI, MQTT, PostgreSQL, Grafana, Resend) répond à un besoin précis.
+| Un rôle clair par outil
+| Chaque technologie répond à un seul besoin précis : IA pour la détection, MLflow pour les modèles, MQTT pour les messages, PostgreSQL pour le stockage, Grafana pour les graphiques et Resend pour les e-mails.
 
 | OC3
-| Synchronisation documentation et code
-| Après un changement de structure, de module ou de décision (ADR), l'équipe met à jour `docs/src/` et les schémas `docs/images/`, compile via `./docs/build.sh` et vérifie `uv run pytest`.
+| Documentation à jour
+| Quand l'architecture évolue, la documentation et les schémas sont mis à jour en même temps, puis vérifiés avec la suite de tests automatisés.
 |===
 
 === Conventions
@@ -60,14 +60,14 @@ Cette section liste les règles techniques, les choix de méthode et les convent
 | ID | Convention | Détail
 
 | C1
-| Documentation structurée
-| Documentation en français simple rédigée en AsciiDoc (`.adoc`), accompagnée de schémas Draw.io et compilée en HTML et PDF.
+| Documentation claire en français
+| La documentation est rédigée en français simple, illustrée par des schémas lisibles et exportée en HTML et PDF.
 
 | C2
-| Notation unique des exigences
-| Les identifiants `R1` à `R18` servent de repères communs entre les documents et les tests `pytest`.
+| Numérotation commune
+| Les identifiants `R1` à `R18` relient directement les besoins, l'architecture et les tests.
 
 | C3
-| Contrat modèle et états normalisés
-| Tout prédicteur conforme à `SpotPredictor` (`YOLOPredictor` ou `CNNPredictor`) renvoie `{spot_id, state, confidence}` avec `state` égal à `occupied` ou `vacant` (`unknown` sert uniquement quand aucun état valide n'est disponible).
+| Format uniforme des prédictions
+| Quel que soit le modèle utilisé (YOLO ou CNN), chaque place reçoit toujours le même format de résultat : identifiant, état (libre, occupée ou inconnue) et niveau de confiance.
 |===

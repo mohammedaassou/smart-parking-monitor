@@ -1,49 +1,46 @@
 [[section-crosscutting-concepts]]
 == Concepts transverses
 
-Cette section explique le schéma PostgreSQL, le cycle de vie des modèles dans MLflow et les règles communes de calcul et de sécurité.
+Cette section explique les données conservées en base, le cycle de vie des modèles d'intelligence artificielle et les règles communes de calcul et de sécurité.
 
-=== Modèle de données relationnel (PostgreSQL)
+=== Modèle de données (PostgreSQL)
 
-Les tables sont créées dans PostgreSQL (`infra/postgres/init.sql`) selon le schéma ci-dessous :
+La base de données s'organise autour de 6 ensembles d'informations reliés entre eux :
 
-.Schéma Entité-Relation PostgreSQL
-image::8_1_er_diagram.png[Schéma PostgreSQL, width=100%]
+.Organisation des 6 tables de la base de données
+image::8_1_er_diagram.png[Schéma des données PostgreSQL, width=100%]
 
 [cols="2,4", options="header"]
 |===
-| Table | Rôle et règles d'intégrité
+| Ensemble de données | Ce qui est conservé
 
-| `parkings`
-| Enregistre le nom du parking, le type de source (`mp4`) et le chemin vidéo.
+| Parkings
+| Le nom du parking, le type de source vidéo et le chemin de la vidéo associée.
 
-| `spots`
-| Enregistre les polygones (`polygon_json`) d'un masque caméra avec la contrainte unique `UK_parking_spot(parking_id, spot_id)` (`R1`).
+| Places
+| Les contours de chaque place avec un numéro unique par parking.
 
-| `observations`
-| Garde chaque état (`occupied`, `vacant`, `unknown`) avec `session_id`, `video_time_sec` (position dans la vidéo `.mp4`) et `processed_at` (heure réelle de réception) pour distinguer une relecture d'une nouvelle capture (`R6`).
+| Observations
+| Chaque état détecté (libre, occupée ou inconnue) avec l'identifiant de session, le temps dans la vidéo et l'heure réelle d'enregistrement pour ne jamais mélanger deux lectures.
 
-| `alert_rules`
-| Stocke `threshold_pct`, `hold_seconds`, `reactivation_pct`, `recipient_email` et `is_armed` pour chaque parking.
+| Règles d'alerte
+| Le seuil d'occupation (ex. 90 %), la durée de maintien (ex. 10 secondes), le seuil de retour (ex. 80 %), l'adresse e-mail du destinataire et l'état armé ou désarmé.
 
-| `alert_events`
-| Garde la trace de chaque alerte (`channel = 'resend'`, taux constaté, statut, date), affichée ensuite dans Grafana.
+| Historique des alertes
+| La trace de chaque e-mail d'alerte (date, taux constaté et statut d'envoi), visible ensuite dans Grafana.
 
-| `admin_users`
-| Stocke les comptes administrateurs (`username` unique et `password_hash` `bcrypt`).
+| Comptes administrateurs
+| L'identifiant unique et le mot de passe protégé par chiffrement.
 |===
 
-=== Cycle de vie des modèles (`models_training` et MLflow)
+=== Cycle de vie des modèles IA
 
-1. Un masque par vue caméra (`TC1`) : toutes les vidéos d'un même angle fixe (matin, nuit, pluie) réutilisent le même fichier `mask.png` ou `spots.json`. Vous créez un nouveau masque (`Draw Spots` ou `spot_helpers.py`) seulement si la caméra bouge.
-2. Préparation et comparaison (`YOLOPredictor` et `CNNPredictor`) : `build_dataset.py` crée `frames/`, `empty/`, `not_empty/` et `manifest.json`. `train.py` peut entraîner `ParkingCNN`, puis `evaluate.py` mesure les deux approches sur le même jeu de test avec `scikit-learn`.
-3. Stockage MLflow et promotion `@champion` (`R15`) :
-   * Les métriques (`Precision`, `Recall`, `F1-score`) et `confusion_matrix.png` sont envoyées au serveur MLflow.
-   * Grâce à `--serve-artifacts --artifacts-destination /mlflow/artifacts`, les poids `.pt` sont gardés dans le volume Docker `mlflow_data` via HTTP (`mlflow-artifacts:/`). Le meilleur modèle atteignant `F1 >= 0,90` obtient l'alias `@champion`.
-4. Contrôle du stockage local (`TC5`) : les poids `.pt` et vidéos `.mp4` (`data/videos/`) restent hors Git grâce au fichier `.gitignore`.
+1. **Un masque par angle de caméra :** toutes les vidéos filmées sous le même angle réutilisent le même masque de places. On redessine les places seulement si la caméra change de position.
+2. **Entraînement et comparaison :** le modèle CNN est entraîné sur des exemples de places libres et occupées, puis comparé aux modèles YOLO sur le même jeu de test.
+3. **Choix du modèle champion :** les scores et graphiques sont archivés dans MLflow. Le meilleur modèle devient le modèle champion, téléchargé automatiquement par l'application de bureau au démarrage.
 
 === Règles communes de calcul, d'alertes et de sécurité
 
-* Calcul d'occupation (`R3`, `R9`) : la fonction partagée `summarize_occupancy()` (`vision_service/spot_helpers.py`) et `ParkingRepository` (`backend/db/repository.py`) comptent les états avec `Counter`. Une place `unknown` n'est jamais comptée comme libre et bloque le calcul de pourcentage ainsi que les alertes dans `AlertEngine`.
-* Hystérésis des alertes (`R5`, `R11`) : l'e-mail Resend part une seule fois quand l'occupation reste au-dessus de `threshold_pct` pendant `hold_seconds`, puis `is_armed` passe à `false` tant que le taux reste supérieur ou égal à `reactivation_pct`.
-* Sécurité (`R14`) : `PUT /api/spots` et `PUT /api/settings` demandent un jeton JWT ou un cookie valide obtenu après vérification `bcrypt` sur `POST /auth/login`.
+* **Calcul d'occupation :** une place à l'état inconnu n'est jamais comptée comme libre ; tant qu'une place est inconnue, le pourcentage global et les alertes sont suspendus.
+* **Anti-spam d'alerte (hystérésis) :** l'e-mail d'alerte part une seule fois lorsque l'occupation reste au-dessus du seuil pendant la durée choisie. Aucun autre e-mail n'est renvoyé tant que le taux ne redescend pas sous le seuil de retour.
+* **Sécurité des modifications :** toute modification des places ou des règles d'alerte exige une session administrateur valide, obtenue après vérification du mot de passe chiffré.

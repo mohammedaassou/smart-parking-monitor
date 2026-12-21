@@ -1,42 +1,39 @@
 [[section-architecture-decisions]]
-== Décisions d'architecture (ADR)
+== Décisions d'architecture
 
-Cette section explique pourquoi l'équipe a choisi chaque brique technique pour répondre aux exigences `R1` à `R18` tout en gardant un code court (`OC1`).
+Cette section explique simplement pourquoi l'équipe a choisi chaque outil principal du projet.
 
-=== ADR-01 : Contrat unifié `SpotPredictor` (`YOLOPredictor` par défaut et `CNNPredictor` léger)
+=== Décision 1 : Supporter à la fois YOLO et un modèle CNN léger
 
-Problème:: Trouver si chaque place est `occupied` ou `vacant` (`R2`, `R15` `F1 >= 0,90`) avec un code simple, tout en comparant YOLO + IoU et un petit réseau CNN sur le même `manifest.json`.
-Options comparées::
-1. Maintenir trois gros modèles CNN séparés (`SimpleCNN`, `MobileNetV3`, `ResNet-18`) dans un module `ml_pipeline/` à part.
-2. Unifier `YOLOPredictor` (YOLOv8 + `ZoneIoUMatcher` avec `shapely.STRtree`, mode par défaut) et un seul classifieur léger `CNNPredictor` (`ParkingCNN` entraîné dans `models_training/train.py`) sous le même contrat `SpotPredictor`.
-Décision:: Garder `YOLOPredictor` par défaut et proposer `CNNPredictor` sur vignettes (`empty/` et `not_empty/`), évalués ensemble dans `models_training/evaluate.py` (`--predictor yolo|cnn`) et publiés sous `@champion` dans MLflow (`R15`).
+* **Besoin :** détecter de façon fiable si chaque place est libre ou occupée selon différents angles de caméra (vue de dessus ou vue inclinée).
+* **Choix retenu :** utiliser une interface commune qui permet de brancher soit un modèle YOLO (qui repère les voitures puis mesure le recouvrement avec chaque place), soit un petit réseau CNN (qui classe directement l'image découpée de chaque place). Les deux sont comparés sur le même jeu de test.
 
-=== ADR-02 : MLflow Tracking et Registry avec `--serve-artifacts`
+=== Décision 2 : Centraliser les modèles dans MLflow
 
-Problème:: Comparer les variantes de modèles objectivement (`R15`) et permettre au poste local comme au conteneur `vision-service` de télécharger les fichiers `.pt` sans souci de chemin disque (`R18`).
-Décision:: Lancer MLflow dans Docker avec `--serve-artifacts --artifacts-destination /mlflow/artifacts` (transport HTTP `mlflow-artifacts:/`, volume `mlflow_data`). Seul un modèle validé reçoit l'alias `@champion`.
+* **Besoin :** garder une trace claire des essais, comparer les scores objectivement et charger automatiquement le bon modèle sans manipulation manuelle.
+* **Choix retenu :** héberger MLflow dans Docker avec partage réseau des modèles. Un seul modèle reçoit l'étiquette de champion et l'application le récupère directement.
 
-=== ADR-03 : MQTT comme unique bus d'événements backend
+=== Décision 3 : Utiliser MQTT entre la vision et le serveur
 
-Problème:: Séparer l'analyse vidéo de l'écriture en base et des alertes (`R4`, `R12`) sans ajouter de WebSockets, SSE ou MJPEG devenus inutiles sans front-end web (`OC1`).
-Décision:: Utiliser Mosquitto MQTT comme seul bus asynchrone vers `backend/services/mqtt_worker.py`. Les protocoles WebSocket, HTTP MJPEG et SSE sont absents du projet.
+* **Besoin :** éviter que la détection vidéo ne soit bloquée par l'écriture en base de données ou l'envoi d'e-mails.
+* **Choix retenu :** faire passer les observations par un serveur de messagerie MQTT (Mosquitto). Les deux côtés restent indépendants et se reconnectent automatiquement en cas de coupure.
 
-=== ADR-04 : PostgreSQL et Grafana comme unique tableau de bord
+=== Décision 4 : Utiliser PostgreSQL et Grafana comme tableau de bord
 
-Problème:: Afficher les compteurs en direct, l'état par place, les courbes d'historique (`R7`) et le journal des alertes sans développer de site HTML/JS.
-Décision:: Enregistrer toutes les observations et alertes dans PostgreSQL et utiliser Grafana (`localhost:3000`, rafraîchissement `5 s`) comme seul tableau de bord utilisateur.
+* **Besoin :** afficher les compteurs en direct, l'historique par période et le journal des alertes sans développer un site web complet.
+* **Choix retenu :** tout enregistrer dans PostgreSQL et laisser Grafana lire la base toutes les 5 secondes pour produire les jauges et les courbes.
 
-=== ADR-05 : Backend FastAPI en 3 couches (`api/`, `services/`, `db/`), helpers `spot_helpers.py` et client CustomTkinter
+=== Décision 5 : Séparer le serveur API et l'application de bureau
 
-Problème:: Organiser clairement le serveur tout en gardant un outil simple et sécurisé pour dessiner les places (`R1`) et piloter la vidéo en local.
-Décision:: Découper `backend/` en `api/` (REST et Swagger `/docs`), `services/` (`security`, `mqtt_worker`, `alerts`) et `db/` (SQLAlchemy/PostgreSQL). Regrouper les fonctions partagées (conversion `mask.png` / `spots.json`, `load_spot_zones`, `summarize_occupancy`) dans `vision_service/spot_helpers.py`, puis les réutiliser depuis `desktop_front_app/` (CustomTkinter, sans Flet) et `models_training/`.
+* **Besoin :** offrir une interface simple pour dessiner les places et regarder la vidéo en local, tout en gardant un serveur propre et sécurisé.
+* **Choix retenu :** une application de bureau légère pour l'opérateur (connexion, dessin des places, suivi en direct, réglages) qui communique avec un serveur API FastAPI structuré en trois couches (routes web, logique métier et base de données).
 
-=== ADR-06 : Resend et journal PostgreSQL pour les alertes
+=== Décision 6 : Envoyer les alertes via Resend avec hystérésis
 
-Problème:: Prévenir vite le gestionnaire par e-mail quand le parking sature, sans envoyer plusieurs messages identiques (`R5`, `R11`).
-Décision:: Appeler l'API Resend avec durée de maintien (`hold_seconds`) et hystérésis (`reactivation_pct`), et enregistrer chaque envoi dans la table `alert_events`.
+* **Besoin :** prévenir rapidement le gestionnaire quand le parking est presque plein, sans envoyer des dizaines d'e-mails identiques.
+* **Choix retenu :** vérifier que le seuil est dépassé pendant une durée minimale avant d'envoyer un e-mail via Resend, enregistrer l'événement en base et attendre une baisse réelle de l'occupation avant de réarmer l'alerte.
 
-=== ADR-07 : Vidéos `.mp4` enregistrées et Docker Compose avec `uv`
+=== Décision 7 : Travailler sur vidéos enregistrées avec Docker et `uv`
 
-Problème:: Garantir une démonstration reproductible sur n'importe quelle machine sans caméra IP ni simulateur 3D lourd (`TC2`, `R18`).
-Décision:: Lire des fichiers `.mp4` dans `./data/videos/` (avec export optionnel d'une vidéo annotée), gérer les dépendances uniquement dans `pyproject.toml` et `uv.lock`, et orchestrer la pile avec `docker-compose.yml`.
+* **Besoin :** garantir que n'importe quel membre de l'équipe ou évaluateur puisse lancer la démonstration en quelques minutes.
+* **Choix retenu :** analyser des vidéos enregistrées locales, gérer les bibliothèques Python avec `uv` et démarrer tous les services serveur avec Docker Compose.
