@@ -12,7 +12,6 @@
     "**/*.pyc": true,
     "**/mlruns": true,
     "**/mlartifacts": true,
-    "docs/build": true,
     "backend/reports": true,
     "data_": true
   },

@@ -12,6 +12,22 @@ from desktop_front_app.state import AppState, bgr_to_pil_image, fit_frame_size
 from vision_service.annotator import FrameAnnotator
 
 
+def compute_live_image_sizes(
+    frame_width: int,
+    frame_height: int,
+    card_width_px: int,
+    card_height_px: int,
+    widget_scaling: float = 1.0,
+) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Compute `(logical_size, physical_size)` so CTkImage never double-scales on HiDPI Windows."""
+    scale = max(1.0, float(widget_scaling))
+    logical_max_w = max(320, round((card_width_px - 16) / scale)) if card_width_px > 32 else 640
+    logical_max_h = max(180, round((card_height_px - 16) / scale)) if card_height_px > 32 else 360
+    logical_size = fit_frame_size(frame_width, frame_height, logical_max_w, logical_max_h)
+    physical_size = (max(1, round(logical_size[0] * scale)), max(1, round(logical_size[1] * scale)))
+    return logical_size, physical_size
+
+
 class LiveSection(ctk.CTkFrame):
     """CustomTkinter section rendering real-time annotated video, model controls, and occupancy pills."""
 
@@ -77,12 +93,17 @@ class LiveSection(ctk.CTkFrame):
         total, occ, vac, rate = self.state.summary(zones=zones)
 
         fh, fw = annotated.shape[:2]
-        max_w = max(640, self.video_card.winfo_width() - 16)
-        max_h = max(360, self.video_card.winfo_height() - 16)
-        disp_size = fit_frame_size(fw, fh, max_w, max_h)
+        scaling = float(self._get_widget_scaling()) if hasattr(self, "_get_widget_scaling") else 1.0
+        logical_size, physical_size = compute_live_image_sizes(
+            fw,
+            fh,
+            self.video_card.winfo_width(),
+            self.video_card.winfo_height(),
+            widget_scaling=scaling,
+        )
 
-        pil_img = bgr_to_pil_image(annotated, target_size=disp_size)
-        self._current_image = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=disp_size)
+        pil_img = bgr_to_pil_image(annotated, target_size=physical_size)
+        self._current_image = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=logical_size)
         self.video_label.configure(image=self._current_image)
         self.pills.update_stats(
             total=total,

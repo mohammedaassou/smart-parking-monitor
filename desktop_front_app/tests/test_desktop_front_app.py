@@ -584,3 +584,25 @@ def test_app_opens_fullscreen_geometry_and_sets_icon(tmp_path: Path, monkeypatch
         assert fake_linux.attrs == [("-zoomed", True)]
     finally:
         app.shutdown()
+
+
+def test_live_section_dpi_scaling_prevents_windows_zoom():
+    from desktop_front_app.sections.live_section import compute_live_image_sizes
+
+    # Windows 150% DPI scaling: physical card is 1800x900, CTkImage logical size must divide by 1.5
+    logical, physical = compute_live_image_sizes(
+        frame_width=1280,
+        frame_height=720,
+        card_width_px=1800,
+        card_height_px=900,
+        widget_scaling=1.5,
+    )
+    assert physical[0] <= 1800 - 16 and physical[1] <= 900 - 16
+    assert round(logical[0] * 1.5) == physical[0]
+    assert round(logical[1] * 1.5) == physical[1]
+    assert logical[0] < 1200 and logical[1] <= 590
+
+    # Unmapped/withdrawn widget falls back safely to 640x360 bounds
+    fallback_logical, fallback_physical = compute_live_image_sizes(1280, 720, 1, 1, widget_scaling=1.5)
+    assert fallback_logical == (640, 360)
+    assert fallback_physical == (960, 540)
