@@ -22,9 +22,7 @@
     "**/.pytest_cache": true,
     "**/mlruns": true,
     "**/mlartifacts": true,
-    "docs/build": true,
     "backend/reports": true,
-    "data_": true,
     "docs/reference": true
   },
   "files.watcherExclude": {
@@ -32,7 +30,7 @@
     "**/__pycache__/**": true,
     "**/.pytest_cache/**": true,
     "**/mlruns/**": true,
-    "**/mlartifacts/**": true,
-    "data_/**": true
+    "**/mlartifacts/**": true
+   
   }
 }

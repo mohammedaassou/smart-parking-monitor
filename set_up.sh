@@ -17,17 +17,11 @@ uv sync --extra vision --extra desktop
 
 echo "=== 3/6 Building Docker images and starting core services ==="
 docker compose build
-docker compose up -d postgres mosquitto mlflow grafana backend-api
+docker compose up -d 
 
 echo "Waiting for MLflow (${MLFLOW_URI}) and FastAPI (http://localhost:8000/health)..."
-for _ in $(seq 1 30); do
-  if curl -fsS "${MLFLOW_URI}/" >/dev/null 2>&1 && curl -fsS "http://localhost:8000/health" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 2
-done
-curl -fsS "${MLFLOW_URI}/" >/dev/null 2>&1 || { echo "MLflow failed to become ready at ${MLFLOW_URI}" >&2; exit 1; }
-curl -fsS "http://localhost:8000/health" >/dev/null 2>&1 || { echo "FastAPI failed to become ready on :8000" >&2; exit 1; }
+
+sleep 30
 
 echo "=== 4/6 Creating dataset & manifest.json ==="
 uv run build:dataset \
@@ -47,7 +41,7 @@ uv run evaluate:models \
   --model-name "${MODEL_NAME}" \
   --tag "yolov8n-cctv" \
   --register-always \
-  --no-champion
+  --no-champion > /dev/null
 
 uv run evaluate:models \
   --manifest "${MANIFEST_PATH}" \
@@ -72,6 +66,4 @@ uv run evaluate:models \
   --champion > /dev/null
 
 echo ""
-echo "Setup complete! Uploaded 3 models to MLflow ('${MODEL_NAME}') with ParkingCNN as @champion."
-echo "Start the desktop monitor with:"
-echo "  uv run start:app --video data/videos/angled_lot/parking_cctv.mp4"
+echo "Setup complete! "

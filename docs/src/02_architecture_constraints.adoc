@@ -23,7 +23,7 @@ Cette section liste les règles techniques, les choix de méthode et les convent
 
 | TC4
 | Jeu de test vérifié et indépendant
-| Les manifestes générés par `models_training/build_dataset.py` (`R15`) sont contrôlés visuellement (`review_*.jpg`) et proviennent de séquences séparées des réglages initiaux pour éviter d'évaluer le modèle sur ses propres brouillons.
+| Les manifestes générés par `models_training/build_dataset.py` (`R15`) sont annotés sur des séquences séparées des réglages initiaux pour éviter une évaluation biaisée.
 
 | TC5
 | Contrôle du stockage local (hors Git)

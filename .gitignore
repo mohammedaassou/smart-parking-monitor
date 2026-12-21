@@ -13,7 +13,6 @@ mlruns/
 mlartifacts/
 *.pt
 *.onnx
-docs/build/
 backend/reports/
 models_training/dataset/
 models_training/artifacts/

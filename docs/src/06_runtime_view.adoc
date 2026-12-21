@@ -6,7 +6,7 @@ Cette section décrit les deux parcours principaux : la préparation et l'évalu
 === Scénario 1 : Évaluation Deep Learning hors-ligne (`models_training` vers MLflow)
 
 1. Création du masque caméra : l'administrateur se connecte dans `desktop_front_app/` (`Draw Spots`) pour dessiner les zones sur la 1re image ou importer un fichier `mask.png` avec `spot_helpers.py` (1 masque par vue caméra).
-2. Préparation du jeu de test (`build_dataset.py`) : le script sélectionne des images d'une vidéo `.mp4` avec `np.linspace`, lit les places depuis `mask.png` ou `spots.json` (`read_spots_json`), découpe les vignettes `empty/` et `not_empty/`, crée les aperçus `review_*.jpg` et génère `manifest.json` (`TC4`).
+2. Préparation du jeu de test (`build_dataset.py`) : le script sélectionne des images d'une vidéo `.mp4` avec `np.linspace`, lit les places depuis `mask.png` (`extract_spots_from_mask`), en option exporte les vignettes (`--crops`) et génère `manifest.json` avec des étiquettes initiales à compléter (`TC4`).
 3. Entraînement et benchmark (`train.py` et `evaluate.py`) :
    * En option, `train.py` entraîne `ParkingCNN` sur `empty/` et `not_empty/` avec `train_test_split` et sauve `models_training/artifacts/parking_cnn_best.pt`.
    * `evaluate.py` teste soit `YOLOPredictor`, soit `CNNPredictor` (`--predictor cnn`) sur le même `manifest.json` via `SpotPredictor.predict(frame, spots)`.
@@ -19,7 +19,7 @@ Prenons l'exemple d'un parking de 10 places (`P-01` à `P-10`) avec un seuil d'a
 .Scénario nominal : connexion Admin, modèle `@champion`, MQTT, Resend et Grafana
 image::6_1_nominal_flow.png[Scénario nominal, width=100%]
 
-1. Configuration (`start:app` ou `/docs`) : l'administrateur se connecte (`POST /auth/login`, `R14`), enregistre les 10 places (`PUT /api/spots`, `R1`) et règle le seuil à `90 %` avec l'adresse e-mail (`PUT /api/settings`).
+1. Configuration (`start:app` ou `/docs`) : l'administrateur se connecte (`POST /auth/login`, `R14`) et enregistre les 10 places (`PUT /api/spots`, `R1`). Dans l'onglet `Settings`, il retrouve la règle enregistrée puis peut modifier le destinataire, le seuil d'occupation, la durée de maintien et le seuil de réactivation (`GET/PUT /api/settings`). Le choix de la vidéo reste dans `Open Video`.
 2. Prédiction `@champion` (`vision-service` ou `start:app`) : `registry.py` charge `@champion` (`YOLOPredictor` ou `CNNPredictor`) depuis MLflow. Le lecteur vidéo envoie les images, le prédicteur classe chaque place (`R2`) et `annotator.py` génère en option le fichier `.mp4` annoté en vert et rouge (`R3`).
 3. Envoi MQTT (`R4`) : `publisher.py` publie chaque observation `{spot_id: "P-09", state: "occupied", video_time_sec, observed_at, session_id}` sur Mosquitto.
 4. Enregistrement et alerte (`backend`) : `MQTTConsumerWorker` écrit l'observation dans PostgreSQL (`R6`). Dès que 9 places sur 10 (`90 %`) sont occupées pendant `hold_seconds`, `AlertEngine` envoie un seul e-mail via Resend et note l'envoi dans `alert_events` (`R5`, `R11`).

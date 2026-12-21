@@ -62,8 +62,8 @@ image::5_2_level2_modules.png[Niveau 2 modules internes, width=100%]
 | Module | Rôle | Entrées / Sorties
 
 | `build_dataset.py`
-| Échantillonne une vidéo `.mp4` via `np.linspace` avec `mask.png` ou `spots.json` (`read_spots_json`) pour créer `frames/`, les vignettes (`empty/`, `not_empty/`) et `manifest.json`.
-| Entrée : `.mp4` + masque ou JSON. Sortie : `frames/`, `empty/`, `not_empty/`, `manifest.json`
+| Échantillonne une vidéo `.mp4` via `np.linspace` avec `mask.png` (`extract_spots_from_mask`) pour créer `frames/`, `manifest.json` et en option les vignettes (`--crops`).
+| Entrée : `.mp4` + `mask.png`. Sortie : `frames/`, `manifest.json` (et vignettes si `--crops`)
 
 | `train.py`
 | Entraîne `ParkingCNN` sur `empty/` et `not_empty/` avec séparation stratifiée `train_test_split` et `accuracy_score` de `scikit-learn`, puis sauve le meilleur fichier `.pt`.
@@ -164,15 +164,15 @@ Lancé sur le poste local via `uv run start:app`, ce client réutilise directeme
 | Contrôleur `ParkingDesktopApp`, boucle d'affichage à vitesse `1x` et état thread-safe `AppState` (utilisant `summarize_occupancy`).
 | Point d'entrée `start:app` (`pyproject.toml`)
 
-| `sections/` (`login_section.py`, `draw_section.py`, `live_section.py`)
-| Écran de connexion Admin (`R14`), éditeur `Draw Spots` (rectangles sur la 1re image avec `fit_frame_size`, import `mask.png`) et vue `Live Occupancy`.
+| `sections/` (`login_section.py`, `draw_section.py`, `live_section.py`, `settings_section.py`)
+| Écran de connexion Admin (`R14`), éditeur `Draw Spots` (rectangles sur la 1re image avec `fit_frame_size`, import `mask.png`), vue `Live Occupancy` et onglet `Settings` pour le destinataire et les seuils d'alerte (`R5`, `R11`).
 | Interfaces CustomTkinter
 
 | `components/` (`navbar.py`, `model_controls.py`, `status_pills.py`)
 | Barre de navigation, commandes `Play` / `Pause`, vitesse `0.5x` à `2x`, `Auto-Restart`, interrupteur MQTT, badge `Model` et compteurs d'état.
 | Composants UI
 
-| `services/` (`auth_client.py`, `spots_io.py`, `playback.py`, `inference.py`)
-| Client JWT `/auth/login`, chargement et envoi des places via `load_spot_zones` et `persist_spots(..., token=...)`, lecture `.mp4` synchrone `1x` et worker `@champion`.
+| `services/` (`auth_client.py`, `spots_io.py`, `playback.py`, `inference.py`, `settings_client.py`)
+| Client JWT `/auth/login`, chargement et envoi des places via `load_spot_zones` et `persist_spots(..., token=...)`, lecture `.mp4` synchrone `1x`, worker `@champion` et client authentifié `GET/PUT /api/settings`.
 | HTTP + MQTT (`1883`) + MLflow (`5001`)
 |===

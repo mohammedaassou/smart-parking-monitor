@@ -17,10 +17,10 @@ Ce tableau liste les principaux risques techniques du projet et la façon de les
 | Élevé
 | Tester plusieurs séquences vidéo (`TC4`), comparer `yolov8n-obb.pt`, `yolov8n.pt` et `ParkingCNN`, puis régler `--conf`, `--iou` et `overlap_mode` dans MLflow (`R15`).
 
-| Évaluation faussée sur des labels brouillons
+| Évaluation faussée sur des labels non vérifiés
 | Moyenne
 | Élevé
-| Toujours vérifier les images `review_*.jpg` générées par `models_training/build_dataset.py` avant d'utiliser `manifest.json` comme référence (`TC4`).
+| Remplacer les étiquettes provisoires dans `manifest.json` généré par `models_training/build_dataset.py` par les vraies observations avant de lancer `evaluate.py` (`TC4`).
 
 | Charge CPU élevée sans carte graphique
 | Élevée
