@@ -66,6 +66,25 @@ class SpotsIOService:
             self.state.detections = None
         return spots
 
+    def reset_spots(self, push_backend: bool = True, http_client: Any = None) -> bool:
+        """Clear active spots in memory and PostgreSQL when switching to a new video."""
+        with self.state.lock:
+            self.state.spots = []
+            self.state.spot_states = {}
+            self.state.detections = None
+            self.state.latest_frame = None
+            token = self.state.auth_token
+        if not push_backend:
+            return False
+        return push_spots_to_backend(
+            [],
+            self.cfg.backend_api_url,
+            username=self.cfg.admin_username,
+            password=self.cfg.admin_password,
+            http_client=http_client,
+            token=token,
+        )
+
     def persist_current(self, frame_width: int, frame_height: int, auto_push: bool = True) -> tuple[Path, Path, bool]:
         """Save `spots.json` + `mask.png` locally and sync PostgreSQL using the active JWT session."""
         with self.state.lock:

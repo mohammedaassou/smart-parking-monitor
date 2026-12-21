@@ -26,6 +26,7 @@ class Navbar(ctk.CTkFrame):
         video_name: str = "sample.mp4",
         on_section_change: Callable[[SectionName], None] | None = None,
         on_open_video: Callable[[], None] | None = None,
+        on_open_grafana: Callable[[], None] | None = None,
         on_logout: Callable[[], None] | None = None,
     ) -> None:
         """Assemble top tabs and video selector so operators navigate Draw and Live views cleanly."""
@@ -70,6 +71,12 @@ class Navbar(ctk.CTkFrame):
             command=on_open_video,
         )
         self.open_video_btn.pack(side="left", padx=(0, 8))
+
+        self.grafana_btn = ctk.CTkButton(
+            right, text="Open Grafana", width=115, fg_color="#0284c7", hover_color="#0369a1",
+            command=on_open_grafana,
+        )
+        self.grafana_btn.pack(side="left", padx=(0, 8))
 
         self.logout_btn = ctk.CTkButton(
             right, text="Logout", width=78, fg_color="#e2e8f0", hover_color="#cbd5e1",

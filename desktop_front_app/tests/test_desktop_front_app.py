@@ -472,3 +472,63 @@ def test_draw_section_small_spot_label_and_save_mask_dialog(tmp_path: Path, monk
         assert int(exported[0, 0]) == 0
     finally:
         app.shutdown()
+
+
+def test_pick_video_resets_old_spots_prompts_draw_spots_and_grafana_redirect(tmp_path: Path, monkeypatch):
+    video1 = _make_sample_video(tmp_path / "lot1.mp4")
+    video2 = _make_sample_video(tmp_path / "lot2.mp4")
+
+    pushed_payloads: list[list[dict]] = []
+    prompts: list[tuple[str, str]] = []
+    opened_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/spots" and request.method == "PUT":
+            pushed_payloads.append(json.loads(request.content.decode("utf-8"))["spots"])
+            return httpx.Response(200, json=[])
+        return httpx.Response(404)
+
+    mock_client = httpx.Client(transport=httpx.MockTransport(handler))
+    state_only = AppState(
+        spots=[{"spot_id": "P-01", "polygon": [[0, 0], [20, 0], [20, 20], [0, 20]]}],
+        spot_states={"P-01": "occupied"},
+        auth_token="jwt-token",
+    )
+    io_service = SpotsIOService(VisionSettings(backend_api_url="http://backend:8000"), state_only)
+    assert io_service.reset_spots(http_client=mock_client) is True
+    assert state_only.spots == []
+    assert state_only.spot_states == {}
+    assert pushed_payloads == [[]]
+
+    monkeypatch.setattr("desktop_front_app.main.filedialog.askopenfilename", lambda **_kw: str(video2))
+
+    def fake_askyesno(title: str, message: str) -> bool:
+        prompts.append((title, message))
+        return True
+
+    monkeypatch.setattr("desktop_front_app.main.messagebox.askyesno", fake_askyesno)
+    monkeypatch.setattr("desktop_front_app.main.webbrowser.open", lambda url: opened_urls.append(url) or True)
+
+    cfg = VisionSettings(backend_api_url="http://offline.invalid")
+    root = ctk.CTk()
+    root.withdraw()
+    app = ParkingDesktopApp(root=root, cfg=cfg, video_path=video1, speed=1.0)
+    try:
+        app.open_video(video1)
+        assert app.spots_io.add_rect(10, 10, 50, 50, 160, 120, auto_push=False) is not None
+        assert len(app.state.spots) == 1
+
+        # Changing video resets old spots, alerts user to Draw Spots, and switches on Yes
+        app.pick_video()
+        assert app.state.video_path == video2
+        assert app.state.spots == []
+        assert app.state.spot_states == {}
+        assert app.state.active_section == "draw"
+        assert "Draw Spots" in prompts[0][1]
+
+        # Navbar Grafana button redirects to the history dashboard URL
+        assert app.navbar.grafana_btn.cget("text") == "Open Grafana"
+        app.navbar.grafana_btn.invoke()
+        assert opened_urls == ["http://localhost:3000/d/smart-parking-history"]
+    finally:
+        app.shutdown()

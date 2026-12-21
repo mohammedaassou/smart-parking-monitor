@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import webbrowser
 from pathlib import Path
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
@@ -21,6 +22,8 @@ from desktop_front_app.services.settings_client import SettingsClient
 from desktop_front_app.services.spots_io import SpotsIOService
 from desktop_front_app.state import AppState, SectionName
 from vision_service.config import VisionSettings, get_vision_settings
+
+GRAFANA_DASHBOARD_URL = "http://localhost:3000/d/smart-parking-history"
 
 
 class ParkingDesktopApp:
@@ -63,6 +66,7 @@ class ParkingDesktopApp:
             video_name=video_path.name,
             on_section_change=self.switch_section,
             on_open_video=self.pick_video,
+            on_open_grafana=self.open_grafana,
             on_logout=self.logout,
         )
         self.navbar.pack(fill="x", pady=(0, 8))
@@ -150,23 +154,53 @@ class ParkingDesktopApp:
         else:
             self.playback.reset_clock(self.state.video_time_sec)
 
-    def open_video(self, video_path: Path) -> None:
-        """Open a video file and align both Draw and Live sections with its saved spots."""
-        self.spots_io.load_for_video(video_path)
+    def open_grafana(self) -> None:
+        """Open the Grafana history dashboard in the user's default web browser."""
+        webbrowser.open(GRAFANA_DASHBOARD_URL)
+
+    def open_video(self, video_path: Path, reset_spots: bool = False) -> None:
+        """Open a video file, optionally clearing prior spots, and align Draw and Live sections."""
+        if reset_spots:
+            self.spots_io.reset_spots()
+            status_msg = f"Loaded {video_path.name} — go to Draw Spots to set new spots."
+            with self.state.lock:
+                self.state.status_text = status_msg
+                speed_label = self.state.speed_label
+                mqtt_active = self.state.mqtt_enabled and self.state.mqtt_connected
+        else:
+            self.spots_io.load_for_video(video_path)
+            status_msg = None
+
         self.playback.open_video(video_path)
         self.navbar.set_video_name(video_path.name)
+        if reset_spots:
+            self.pills.update_stats(
+                total=0, occupied=0, vacant=0, rate="No spots",
+                video_time_sec=0.0, speed_label=speed_label,
+                mqtt_active=mqtt_active, status_text=status_msg,
+            )
         if self.state.active_section == "draw":
             self.draw_section.load_video_frame()
+            if status_msg is not None:
+                self.draw_section.refresh_canvas(status_msg)
 
     def pick_video(self) -> None:
-        """Open native OS file dialog so users can switch MP4 videos cleanly at runtime."""
+        """Open native OS file dialog, reset old spots on video change, and prompt for new spots."""
         selected = filedialog.askopenfilename(
             title="Select Parking Video",
             initialdir=str(self.state.video_path.parent),
             filetypes=[("MP4 Videos", "*.mp4"), ("All files", "*.*")],
         )
         if selected:
-            self.open_video(Path(selected))
+            new_path = Path(selected)
+            self.open_video(new_path, reset_spots=True)
+            if messagebox.askyesno(
+                "Video Changed — Assign New Spots",
+                f"Loaded '{new_path.name}' and reset the previous parking spots.\n\n"
+                "Please go to Draw Spots to draw or load a mask for the new spots.\n\n"
+                "Open Draw Spots now?",
+            ):
+                self.switch_section("draw")
 
     def pick_mask(self) -> None:
         """Import a binary PNG spot mask so pre-made masks sync to disk and PostgreSQL in one click."""
