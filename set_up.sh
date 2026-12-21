@@ -24,7 +24,7 @@ echo "Waiting for MLflow (${MLFLOW_URI}) and FastAPI (http://localhost:8000/heal
 sleep 30
 
 echo "=== 4/6 Creating dataset & manifest.json ==="
-uv run build:dataset \
+uv run build-dataset \
   --video data/videos/default/sample.mp4 \
   --mask data/videos/default/mask.png \
   --out-dir models_training/dataset \
@@ -32,7 +32,7 @@ uv run build:dataset \
 
 
 echo "=== 6/6 Uploading all 3 models to MLflow (CNN marked @champion by default) ==="
-uv run evaluate:models \
+uv run evaluate-models \
   --manifest "${MANIFEST_PATH}" \
   --predictor yolo \
   --model yolov8n.pt \
@@ -43,7 +43,7 @@ uv run evaluate:models \
   --register-always \
   --no-champion > /dev/null
 
-uv run evaluate:models \
+uv run evaluate-models \
   --manifest "${MANIFEST_PATH}" \
   --predictor yolo \
   --model yolov8n-obb.pt \
@@ -54,7 +54,7 @@ uv run evaluate:models \
   --register-always \
   --no-champion > /dev/null
 
-uv run evaluate:models \
+uv run evaluate-models \
   --manifest "${MANIFEST_PATH}" \
   --predictor cnn \
   --model "${CNN_WEIGHTS}" \
