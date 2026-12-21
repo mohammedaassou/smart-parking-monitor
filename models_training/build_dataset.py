@@ -7,7 +7,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from vision_service.predictors import SpotZone, crop_spot_bgr
+from vision_service.predictors import (
+    SpotZone,
+    YOLOPredictor,
+    crop_spot_bgr,
+)
 from vision_service.spot_helpers import extract_spots_from_mask
 
 
@@ -59,6 +63,9 @@ def build_dataset(
     num_frames: int = 5,
     frame_step: int | None = None,
     export_crops: bool = False,
+    prelabel_model: str | None = None,
+    conf_threshold: float = 0.20,
+    iou_threshold: float = 0.25,
 ) -> Path:
     """Create `frames/`, optional spot crops, and `manifest.json` from an MP4 and binary `mask.png`."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -68,6 +75,12 @@ def build_dataset(
     spots_raw, target_w, target_h = extract_spots_from_mask(mask_path)
     if not spots_raw:
         raise ValueError(f"No parking spot regions found in mask: {mask_path}")
+
+    predictor = (
+        YOLOPredictor(model_path=prelabel_model, conf_threshold=conf_threshold, iou_threshold=iou_threshold)
+        if prelabel_model
+        else None
+    )
 
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -93,7 +106,11 @@ def build_dataset(
             frame_rel = f"frames/{frame_name}"
             cv2.imwrite(str(out_dir / frame_rel), frame)
 
-            labels = {s["spot_id"]: "vacant" for s in spots_raw}
+            if predictor is not None:
+                preds = predictor.predict(frame, spot_zones)
+                labels = {p.spot_id: p.state for p in preds}
+            else:
+                labels = {s["spot_id"]: "vacant" for s in spots_raw}
             if export_crops:
                 export_spot_crops(
                     frame=frame,
@@ -108,7 +125,11 @@ def build_dataset(
         cap.release()
 
     manifest = {
-        "labels_note": "Placeholder 'vacant' labels — replace with true 'occupied'/'vacant' labels per spot.",
+        "labels_note": (
+            f"Draft labels pre-filled by YOLO ({prelabel_model}) — review before evaluation."
+            if prelabel_model
+            else "Placeholder 'vacant' labels — replace with true 'occupied'/'vacant' labels per spot."
+        ),
         "spots": spots_raw,
         "samples": samples,
     }
@@ -136,8 +157,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--crops",
         action=argparse.BooleanOptionalAction,
         default=False,
-        help="Also export cropped spot patches into empty/",
+        help="Also export cropped spot patches into empty/ and not_empty/",
     )
+    parser.add_argument(
+        "--prelabel",
+        default=None,
+        help="Optional YOLO weights path (e.g. yolov8n-obb.pt) to auto-fill draft labels and sort crops",
+    )
+    parser.add_argument("--conf", type=float, default=0.20, help="YOLO confidence threshold for --prelabel")
+    parser.add_argument("--iou", type=float, default=0.25, help="YOLO IoU threshold for --prelabel")
     return parser.parse_args(argv)
 
 
@@ -151,6 +179,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         num_frames=args.num_frames,
         frame_step=args.frame_step,
         export_crops=args.crops,
+        prelabel_model=args.prelabel,
+        conf_threshold=args.conf,
+        iou_threshold=args.iou,
     )
     print(f"Built dataset manifest at {out}")
     return 0

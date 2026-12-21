@@ -62,6 +62,35 @@ def test_build_test_manifest_and_benchmark_yolo_predictor(tmp_path: Path, monkey
     assert (tmp_path / "dataset" / "empty").is_dir()
     assert not list((tmp_path / "dataset" / "frames").glob("review_*.jpg"))
 
+    class _PrelabelYOLO:
+        def __init__(self, **_kwargs):
+            pass
+
+        def predict(self, frame, spots):
+            return [
+                SpotPrediction(
+                    spot_id=s.spot_id,
+                    state="occupied" if idx == 0 else "vacant",
+                    confidence=0.9,
+                    overlap_score=0.6 if idx == 0 else 0.0,
+                )
+                for idx, s in enumerate(spots)
+            ]
+
+    monkeypatch.setattr("models_training.build_dataset.YOLOPredictor", _PrelabelYOLO)
+    pre_manifest = build_dataset(
+        video_path=video_path,
+        mask_path=mask_path,
+        out_dir=tmp_path / "dataset_pre",
+        num_frames=2,
+        export_crops=True,
+        prelabel_model="yolov8n-obb.pt",
+    )
+    pre_data = json.loads(pre_manifest.read_text(encoding="utf-8"))
+    assert pre_data["samples"][0]["labels"] == {"P-01": "occupied", "P-02": "vacant"}
+    assert len(list((tmp_path / "dataset_pre" / "not_empty").glob("*.jpg"))) == 2
+    assert len(list((tmp_path / "dataset_pre" / "empty").glob("*.jpg"))) == 2
+
     class _FakeYOLO:
         def __init__(self, **_kwargs):
             pass
